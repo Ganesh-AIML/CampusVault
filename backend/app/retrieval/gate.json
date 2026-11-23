@@ -1,0 +1,13 @@
+{
+  "kind": "logreg",
+  "threshold": 0.5,
+  "feature": "top1",
+  "coef": [
+    2.5948,
+    1.4347,
+    1.4903,
+    -0.8645
+  ],
+  "intercept": -0.8544,
+  "fitted_on": "golden.jsonl, 80 items, 2026-11-23"
+}
