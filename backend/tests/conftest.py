@@ -1,6 +1,8 @@
 import argparse
 import asyncio
+import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,10 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import Settings
 from app.main import create_app
+
+if sys.platform == "win32":
+    # psycopg (LangGraph's Postgres checkpointer) cannot use the default Proactor loop
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 BACKEND = Path(__file__).resolve().parents[1]
 # Throwaway database on the docker-compose Postgres (CI overrides these with its services).
@@ -76,7 +82,7 @@ async def _reset_state(db_url: str, redis_url: str) -> None:
                     await conn.execute(
                         text(
                             "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
-                            "AND tablename <> 'alembic_version'"
+                            "AND tablename NOT IN ('alembic_version', 'checkpoint_migrations')"
                         )
                     )
                 )
@@ -321,3 +327,89 @@ def corpus(db_client, tmp_path, monkeypatch):
     upload(db_client, shah_pdf, "projects.pdf")
     run_worker(db_client.app.state.settings)
     return users
+
+
+# ---- chat fixtures -----------------------------------------------------------------------
+
+
+def default_responder(system: str, user: str) -> str:
+    """Deterministic stand-in for the LLM, keyed on which prompt it receives."""
+    from app.agent import prompts
+
+    if system == prompts.CONDENSE_SYSTEM:
+        latest = user.split("Latest message:", 1)[1].split("\n", 1)[0].strip()
+        return f"{latest} (condonation on medical grounds)"
+    if system == prompts.MAP_SYSTEM:
+        return "- note from this part"
+    if system == prompts.REDUCE_SYSTEM:
+        return "- Point one.\n- Point two.\n- Point three.\n- Point four.\n- Point five."
+    if system == prompts.ANSWER_SYSTEM:
+        if "10%" in user:
+            return "The Principal may condone up to 10% on medical grounds [1]."
+        return prompts.REFUSAL
+    return "ok"
+
+
+def make_fake_llm(responder=default_responder):
+    from langchain_core.language_models.chat_models import BaseChatModel
+    from langchain_core.messages import AIMessage, AIMessageChunk
+    from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
+
+    class FakeLLM(BaseChatModel):
+        calls: list = []  # system prompts, in order
+        seen: list = []  # full user prompts, to check what reached the model
+
+        @property
+        def _llm_type(self) -> str:
+            return "fake"
+
+        def _reply(self, messages) -> str:
+            system = messages[0].content if len(messages) > 1 else ""
+            self.calls.append(system)
+            self.seen.append(messages[-1].content)
+            return responder(system, messages[-1].content)
+
+        def _generate(self, messages, stop=None, run_manager=None, **kw):
+            return ChatResult(
+                generations=[ChatGeneration(message=AIMessage(self._reply(messages)))]
+            )
+
+        def _stream(self, messages, stop=None, run_manager=None, **kw):
+            words = self._reply(messages).split(" ")
+            for i, w in enumerate(words):
+                yield ChatGenerationChunk(message=AIMessageChunk(content=w if i == 0 else " " + w))
+
+    return FakeLLM(calls=[], seen=[])
+
+
+@pytest.fixture
+def chat_client(db_client):
+    """db_client whose chat runtime uses a fake LLM, fake embeddings and reranker, and a
+    fixed gate (threshold 0.5 on the word-overlap rerank score)."""
+    from app.retrieval.gate import Gate
+
+    llm = make_fake_llm()
+    db_client.app.state.chat_overrides = {
+        "llm": llm,
+        "embed_query": lambda q: fake_embed([q])[0],
+        "rerank": overlap_rerank,
+        "gate": Gate("threshold", 0.5, "top1", fitted_on="tests"),
+    }
+    db_client.fake_llm = llm
+    return db_client
+
+
+def ask(client, thread_id: str, content: str) -> list[tuple[str, object]]:
+    """POST a chat message and parse the SSE stream into (event, data) pairs."""
+    r = client.post(f"/api/threads/{thread_id}/messages", json={"content": content})
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"].startswith("text/event-stream")
+    events = []
+    for block in r.text.strip().split("\n\n"):
+        lines = dict(line.split(": ", 1) for line in block.splitlines())
+        events.append((lines["event"], json.loads(lines["data"])))
+    return events
+
+
+def answer_text(events) -> str:
+    return "".join(d["text"] for e, d in events if e == "token")

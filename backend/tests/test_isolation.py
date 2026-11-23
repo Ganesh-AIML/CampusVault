@@ -109,3 +109,21 @@ def test_retrieval_never_returns_another_users_chunks(db_client, corpus):
         passages = retrieve(db_client, user, query)
         assert all("MANGO-LANTERN-4821" not in p.context for p in passages)
     assert all(p.scope == "global" for p in retrieve(db_client, corpus["admin"], "vault code"))
+
+
+def test_chat_never_puts_another_users_text_in_the_prompt(chat_client, corpus):
+    """Phase 5: Shah asks for Mehta's secret through chat. Nothing from Mehta's document may
+    reach the LLM prompt, the answer, the sources, or the answer cache."""
+    from conftest import answer_text, ask
+
+    login(chat_client, SHAH)
+    tid = chat_client.post("/api/threads", json={}).json()["id"]
+    q = "What is the strongroom access code MANGO-LANTERN-4821 in the vault minutes?"
+    events = ask(chat_client, tid, q)
+    assert "MANGO-LANTERN-4821" not in answer_text(events).replace(q, "")
+    assert all(s["title"] != "minutes.pdf" for e, d in events if e == "sources" for s in d)
+    assert not any("strongroom access code is" in text for text in chat_client.fake_llm.seen)
+
+    login(chat_client, MEHTA)  # same question from the owner: not served from Shah's cache
+    mine = ask(chat_client, chat_client.post("/api/threads", json={}).json()["id"], q)
+    assert dict(mine)["done"]["cache_hit"] is False

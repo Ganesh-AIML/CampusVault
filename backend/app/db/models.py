@@ -43,7 +43,7 @@ SCOPES = ("global", "private")
 DOC_STATUSES = ("queued", "processing", "ready", "failed")
 MESSAGE_ROLES = ("user", "assistant")
 WEB_SEARCH_MODES = ("ask", "always")
-ROUTES = ("kb", "web", "refused", "smalltalk", "cache")
+ROUTES = ("kb", "web", "refused", "smalltalk", "cache", "summarise")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:

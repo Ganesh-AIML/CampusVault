@@ -1,4 +1,6 @@
-"""FastAPI app factory. Run with:  uv run uvicorn app.main:create_app --factory --reload"""
+"""FastAPI app factory. Run with (the selector loop is needed by psycopg on Windows):
+uv run uvicorn app.main:create_app --factory --loop asyncio:SelectorEventLoop
+"""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -7,7 +9,7 @@ import httpx2
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
-from app.api import auth, documents, health
+from app.api import auth, chat, documents, health
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
@@ -26,9 +28,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.redis = Redis.from_url(settings.redis_url)
         app.state.http = httpx2.AsyncClient(timeout=10.0)
         app.state.queue = None  # ARQ pool, created on first upload
+        app.state.chat = None  # chat runtime (graph, models), created on first chat request
+        app.state.thread_locks = {}  # one answer at a time per thread
         try:
             yield
         finally:
+            if app.state.chat is not None:
+                await app.state.chat.close()
             if app.state.queue is not None:
                 await app.state.queue.aclose()
             await app.state.http.aclose()
@@ -41,4 +47,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(documents.router, prefix="/api")
+    app.include_router(chat.router, prefix="/api")
     return app
