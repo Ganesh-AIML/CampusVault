@@ -56,8 +56,14 @@ Reading the table:
 - Weak spots left: follow-up questions (need the condense step, Phase 5) and multi-part questions (Recall@5 0.833).
 
 ### Answerability gate
-| Date | Method | Precision | Recall | False-refusal rate |
-|---|---|---|---|---|
+Script: `uv run python -m eval.run_gate` (live retriever, ADR-023 config, top 5; 60 answerable vs 20 not: 12 unanswerable + 8 isolation probes asked by a non-owner). Leave-one-out cross-validation: each item is scored by a rule fitted on the other 79. Report: `backend/eval/reports/gate_20261123T154843Z.json`. Questions are used as written (follow-ups not condensed), so follow-up items count against recall here.
+
+| Date | Method | Precision | Recall | False-refusal rate | False-answer rate |
+|---|---|---|---|---|---|
+| 2026-11-23 | Threshold on top-1 rerank score (Youden's J) | 0.979 | 0.767 | 0.233 | 0.050 |
+| 2026-11-23 | Logistic regression on top1, gap, mean3, agree; p >= 0.5 (chosen, ADR-024) | 0.979 | 0.783 | 0.217 | 0.050 |
+
+Same logistic regression at lower cut-offs (leave-one-out): p >= 0.4 gives false refusals 0.167 / false answers 0.15; p >= 0.3 gives 0.083 / 0.40. Most refused answerable items are paraphrases with a low reranker score even though the right section is retrieved first (for example "remedial classes" vs a section titled "Students Below 10"), and follow-ups asked without their context.
 
 ### RAGAS
 | Date | Pipeline | Judge | Faithfulness | Answer relevancy | Context precision | Context recall |

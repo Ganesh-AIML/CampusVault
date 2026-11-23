@@ -41,11 +41,11 @@ Tick items as they are completed (wired into the live path and tested). One phas
 - [x] Choose reranker and k values from results (ADR)
 
 ## Phase 5: Answering
-- [ ] Generation prompt with citations; SSE streaming
-- [ ] Answerability gate: threshold → scikit-learn model; measure false refusals
-- [ ] Redis answer cache with scoped keys and version invalidation
-- [ ] Threads, messages, LangGraph Postgres checkpointer; condense step
-- [ ] Summarise path (map-reduce)
+- [x] Generation prompt with citations; SSE streaming
+- [x] Answerability gate: threshold → scikit-learn model; measure false refusals
+- [x] Redis answer cache with scoped keys and version invalidation
+- [x] Threads, messages, LangGraph Postgres checkpointer; condense step
+- [x] Summarise path (map-reduce)
 
 ## Phase 6: Agent and web search
 - [ ] Embedding router

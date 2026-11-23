@@ -85,14 +85,17 @@ Owner: Ganesh Singh (B.Tech AI & ML, TCET). This is a portfolio project aimed at
 Fill these in as they come to exist. `uv` is installed with pip into `%APPDATA%\Python\Python312\Scripts` (on the user PATH; open a new terminal if `uv` is not found).
 
 ```powershell
-# start infra: Postgres on 127.0.0.1:5433 (5432 is taken by a native PG 17), Redis :6379, SearXNG :8080
+# start infra: Postgres 127.0.0.1:5433 (5432 is a native PG 17), Redis :6379, SearXNG :8080, Chroma :8001
 docker compose up -d
-docker compose ps                     # all three should be "healthy"
+docker compose ps                     # all four should be "healthy"
 
 # backend (run everything below from backend/)
 cd backend
 uv sync                               # install from uv.lock (CUDA PyTorch on Windows)
-uv run uvicorn app.main:create_app --factory --reload    # API on http://127.0.0.1:8000
+uv run alembic upgrade head          # apply DB migrations
+# API on http://127.0.0.1:8000; the selector loop is required on Windows (psycopg, ADR-024)
+uv run uvicorn app.main:create_app --factory --loop asyncio:SelectorEventLoop --reload
+uv run arq app.worker.WorkerSettings  # ingestion worker (second terminal)
 curl http://127.0.0.1:8000/api/health                    # 200 ok / 503 degraded
 
 # tests and lint
@@ -103,8 +106,15 @@ uv run ruff check . ; uv run ruff format --check .
 # Phase 0 model benchmark (Ollama running); writes eval/reports/bench_models_*.json
 uv run python -m eval.bench_models
 
-# run worker            (Phase 2)
-# run retrieval eval    (Phase 1)
+# sample data: render corpus, then seed users + ingest it (prints new seed passwords once)
+uv run python -m scripts.generate_sample_docs
+uv run python -m scripts.ingest_sample
+uv run python -m scripts.seed_users --reset-passwords   # new dev passwords, printed once
+
+# evaluation (stack up, corpus ingested; GPU free of other model processes)
+uv run python -m eval.build_golden --check
+uv run python -m eval.run_retrieval --pipeline baseline full
+uv run python -m eval.run_gate        # refits app/retrieval/gate.json
 ```
 
 Use `127.0.0.1`, not `localhost`, in URLs: on Windows `localhost` tries IPv6 first and stalls ~2 s per connection to the Docker services.

@@ -127,3 +127,17 @@ Format: Status · Decision · Why · Consequences. Do not edit an accepted ADR t
 - **Decision:** Per question, dense (BGE-M3) and BM25 search over the global KB and the caller's own private KB, 20 candidates per list; RRF (k = 60); keep the fused top 20; rerank with bge-reranker-v2-m3; keep the best chunk per section and attach the full section text; return the top 5. Chunks whose document is deleted or not ready are dropped by a Postgres check before reranking.
 - **Why (EVALUATION.md, Retrieval ablation):** Recall@5 0.883, MRR@10 0.915 and NDCG@10 0.887 against the v1-like baseline's 0.792 / 0.782 / 0.738, at 279 ms p50. Dense-only with the same reranker got MRR 0.898; reranking the top 40 gained one item of recall but lost ranking quality and cost 45% more time. bge-reranker-base was not compared (download skipped); revisit only if latency becomes a problem.
 - **Consequences:** BM25 must never be used without the reranker (it lowered recall on its own). The reranker is required on the GPU (ADR-020).
+
+## ADR-024: Phase 5 answering: logistic-regression gate at 0.5, condense only when needed, per-user answer cache
+- **Status:** Accepted (2026-11-23)
+- **Decision:**
+  - Gate: logistic regression on four reranker features (top1, gap, mean3, agree), cut-off 0.5, fitted by `eval/run_gate.py` and stored as plain coefficients in `app/retrieval/gate.json` (no pickle).
+  - Condense: the follow-up rewrite runs only when the thread has history *and* the message refers back (it, that, they, "and ...", "what about ...") or has under 4 words.
+  - Routing to "summarise" checks the user's own words as well as the rewrite.
+  - Answer cache key: user id + normalised standalone question + KB versions of every readable scope + model + prompt version; only grounded KB answers are cached (7 days).
+  - The chat graph runs in LangGraph with the Postgres checkpointer; on Windows the API runs on the selector event loop (`--loop asyncio:SelectorEventLoop`) because psycopg cannot use the Proactor loop.
+- **Why:**
+  - The gate's false-answer rate is 0.05 at 0.5 against 0.40 at 0.3 (EVALUATION.md); a refusal becomes a web-search offer in Phase 6, while a false answer is a guess (PRD F7).
+  - Rewriting standalone questions cost about 4 s per turn in the live smoke run and changed their wording, which defeated the cache.
+  - Keying the cache per user means an answer quoting one user's private document can never be served to another; KB versions make every upload or delete invalidate old answers without scanning Redis.
+- **Consequences:** About 1 in 5 answerable questions is refused at this cut-off, mostly paraphrases; Phase 7 revisits this with condensed follow-ups and more labelled data. Two users asking the same global question do not share a cache entry.
