@@ -7,7 +7,7 @@ import httpx2
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
-from app.api import auth, health
+from app.api import auth, documents, health
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
@@ -25,9 +25,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.sessionmaker = create_sessionmaker(app.state.engine)
         app.state.redis = Redis.from_url(settings.redis_url)
         app.state.http = httpx2.AsyncClient(timeout=10.0)
+        app.state.queue = None  # ARQ pool, created on first upload
         try:
             yield
         finally:
+            if app.state.queue is not None:
+                await app.state.queue.aclose()
             await app.state.http.aclose()
             await app.state.redis.aclose()
             await app.state.engine.dispose()
@@ -37,4 +40,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
+    app.include_router(documents.router, prefix="/api")
     return app

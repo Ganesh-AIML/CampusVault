@@ -76,3 +76,13 @@ async def require_admin(user: CurrentUser) -> AuthUser:
 
 
 AdminUser = Annotated[AuthUser, Depends(require_admin)]
+
+
+async def require_faculty(user: CurrentUser) -> AuthUser:
+    # the admin manages the global KB only and has no private KB (and cannot see faculty ones)
+    if user.role != "faculty":
+        raise ApiError(403, "forbidden", "Faculty only")
+    return user
+
+
+FacultyUser = Annotated[AuthUser, Depends(require_faculty)]

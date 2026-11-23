@@ -102,13 +102,14 @@ async def _seed(db_url: str) -> None:
 
 
 @pytest.fixture
-def db_settings(test_db_url) -> Settings:
+def db_settings(test_db_url, tmp_path) -> Settings:
     return Settings(
         _env_file=None,
         app_env="test",
         database_url=test_db_url,
         redis_url=TEST_REDIS_URL,
         jwt_secret=TEST_JWT_SECRET,
+        upload_dir=tmp_path / "uploads",
     )
 
 
@@ -125,3 +126,62 @@ def db_client(db_settings, monkeypatch):
 
 def login(client: TestClient, email: str, password: str = SEED_PASSWORD):
     return client.post("/api/auth/login", json={"email": email, "password": password})
+
+
+ADMIN = "admin@tcet.example"
+MEHTA = "anita.mehta@tcet.example"
+SHAH = "rohan.shah@tcet.example"
+
+
+def make_pdf(text: str = "Sample: not an official TCET document.", pages: int = 1) -> bytes:
+    import pymupdf
+
+    doc = pymupdf.open()
+    for i in range(pages):
+        doc.new_page().insert_text((72, 72), f"{text} (page {i + 1})")
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def make_docx(text: str = "Sample: not an official TCET document.") -> bytes:
+    import io
+
+    import docx
+
+    d = docx.Document()
+    d.add_paragraph(text)
+    buf = io.BytesIO()
+    d.save(buf)
+    return buf.getvalue()
+
+
+def upload(client: TestClient, data: bytes, name: str = "notes.pdf", path: str = "/api/documents"):
+    return client.post(path, files={"file": (name, data, "application/octet-stream")})
+
+
+def run_worker(settings: Settings) -> None:
+    """Process every queued job once (ARQ burst mode), like the real worker would."""
+    from arq.connections import RedisSettings
+    from arq.worker import Worker
+
+    from app.worker import ingest_document, shutdown, startup
+
+    async def main() -> None:
+        worker = Worker(
+            functions=[ingest_document],
+            redis_settings=RedisSettings.from_dsn(settings.redis_url),
+            on_startup=startup,
+            on_shutdown=shutdown,
+            ctx={"settings": settings},
+            burst=True,
+            poll_delay=0.05,
+            # True: close() would otherwise send SIGUSR1, which Windows lacks (arq 0.25)
+            handle_signals=True,
+        )
+        try:
+            await worker.main()
+        finally:
+            await worker.close()
+
+    asyncio.run(main())

@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr = SecretStr("change-me")
     jwt_expire_minutes: int = Field(default=60, gt=0)
     max_upload_mb: int = Field(default=25, gt=0)
+    max_upload_pages: int = Field(default=500, gt=0)
+    # uploads/global/<file> and uploads/users/<user_id>/<file>; names are server-made uuids
+    upload_dir: Path = REPO_ROOT / "data" / "uploads"
 
     # Postgres / Redis. The DB URL embeds a password, hence SecretStr.
     database_url: SecretStr = SecretStr("postgresql+asyncpg://rag:rag@127.0.0.1:5433/rag")

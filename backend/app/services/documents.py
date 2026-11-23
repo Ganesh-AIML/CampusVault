@@ -1,0 +1,111 @@
+"""Document lifecycle shared by the faculty (/documents) and admin (/admin/documents) routes.
+
+`owner_id` is always taken from the caller (AuthUser), never from the request: None means the
+global knowledge base (admin), a user id means that user's private knowledge base. Every query
+filters on it in SQL, so another user's document is simply "not found".
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from fastapi import UploadFile
+from sqlalchemy import ColumnElement, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.core.errors import ApiError, not_found
+from app.core.logging import get_logger, log_event
+from app.db.models import Document
+from app.services import storage
+from app.services.kb import bump_kb_version, scope_key
+
+log = get_logger("documents")
+INGEST_JOB = "ingest_document"
+
+
+def _owned_by(owner_id: uuid.UUID | None) -> ColumnElement[bool]:
+    if owner_id is None:
+        return Document.owner_id.is_(None)
+    return Document.owner_id == owner_id
+
+
+async def create_document(
+    db: AsyncSession,
+    queue: Any,
+    settings: Settings,
+    upload: UploadFile,
+    owner_id: uuid.UUID | None,
+) -> Document:
+    stored = await storage.save_upload(upload, settings, owner_id)
+    duplicate = await db.scalar(
+        select(Document.id).where(_owned_by(owner_id), Document.sha256 == stored.sha256)
+    )
+    if duplicate is not None:
+        stored.path.unlink(missing_ok=True)
+        raise ApiError(409, "duplicate", "This file is already in the knowledge base")
+
+    doc = Document(
+        owner_id=owner_id,
+        scope="global" if owner_id is None else "private",
+        filename=_display_name(upload.filename),
+        stored_name=stored.stored_name,
+        mime=stored.mime,
+        size_bytes=stored.size_bytes,
+        sha256=stored.sha256,
+        pages=stored.pages,
+        status="queued",
+    )
+    db.add(doc)
+    try:
+        await db.commit()
+    except IntegrityError:  # same file uploaded twice at the same moment
+        await db.rollback()
+        stored.path.unlink(missing_ok=True)
+        raise ApiError(409, "duplicate", "This file is already in the knowledge base") from None
+
+    await queue.enqueue_job(INGEST_JOB, str(doc.id), _job_id=f"ingest:{doc.id}")
+    log_event(
+        log,
+        "document_queued",
+        document_id=str(doc.id),
+        scope=doc.scope,
+        size_bytes=doc.size_bytes,
+        page_count=doc.pages,
+    )
+    return doc
+
+
+def _display_name(name: str | None) -> str:
+    # keep only the last path component; it is shown to its owner, never used as a path
+    base = (name or "document").replace("\\", "/").rsplit("/", 1)[-1].strip()
+    return base[:255] or "document"
+
+
+async def list_documents(db: AsyncSession, owner_id: uuid.UUID | None) -> list[Document]:
+    rows = await db.scalars(
+        select(Document).where(_owned_by(owner_id)).order_by(Document.created_at.desc())
+    )
+    return list(rows)
+
+
+async def get_document(
+    db: AsyncSession, owner_id: uuid.UUID | None, document_id: uuid.UUID
+) -> Document:
+    doc = await db.scalar(select(Document).where(Document.id == document_id, _owned_by(owner_id)))
+    if doc is None:
+        raise not_found("document")
+    return doc
+
+
+async def delete_document(
+    db: AsyncSession, settings: Settings, owner_id: uuid.UUID | None, document_id: uuid.UUID
+) -> None:
+    doc = await get_document(db, owner_id, document_id)
+    await db.delete(doc)  # sections cascade in the database
+    await bump_kb_version(db, scope_key(owner_id))
+    await db.commit()
+    storage.delete_file(settings, owner_id, doc.stored_name)
+    log_event(log, "document_deleted", document_id=str(document_id), scope=doc.scope)
