@@ -1,0 +1,80 @@
+[project]
+name = "college-rag-assistant"
+version = "0.1.0"
+description = "Local-first RAG assistant for college faculty (global + private knowledge bases)"
+readme = "../README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "asyncpg>=0.32.0",
+    "fastapi>=0.165.0",
+    "httpx2>=2.16.2",
+    "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
+    "pymupdf>=2.1",
+    "python-docx>=1.2.0",
+    "python-multipart>=0.0.34",
+    "redis>=8.1.0",
+    "sentence-transformers>=6.3.0",
+    "sqlalchemy[asyncio]>=2.1.9",
+    "torch>=2.14.1",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+]
+
+[tool.uv]
+# Application, not a library: no build step, just a managed virtualenv.
+package = false
+
+# PyTorch: CUDA build on the Windows dev laptop (RTX 4050, driver supports CUDA 13),
+# small CPU-only build on Linux (GitHub Actions has no GPU).
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu130", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["app/db/migrations"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import sorting
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "SIM",      # simplify
+    "ASYNC",    # async pitfalls (blocking calls in async code)
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: needs Ollama and SearXNG (not run in CI)",
+    "db: needs Postgres and Redis (CI provides them as service containers)",
+]

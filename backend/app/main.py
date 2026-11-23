@@ -1,0 +1,36 @@
+"""FastAPI app factory. Run with:  uv run uvicorn app.main:create_app --factory --reload"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import httpx2
+from fastapi import FastAPI
+from redis.asyncio import Redis
+
+from app.api import health
+from app.core.config import Settings, get_settings
+from app.core.logging import configure_logging
+from app.db.session import create_engine
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        configure_logging(settings.log_level, settings.app_env)
+        # Shared clients, created once per process. None of these connect until first use.
+        app.state.engine = create_engine(settings)
+        app.state.redis = Redis.from_url(settings.redis_url)
+        app.state.http = httpx2.AsyncClient(timeout=10.0)
+        try:
+            yield
+        finally:
+            await app.state.http.aclose()
+            await app.state.redis.aclose()
+            await app.state.engine.dispose()
+
+    app = FastAPI(title="College RAG Assistant", version="0.1.0", lifespan=lifespan)
+    app.state.settings = settings
+    app.include_router(health.router, prefix="/api")
+    return app

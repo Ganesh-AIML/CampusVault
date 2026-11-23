@@ -1,0 +1,80 @@
+"""Application settings, loaded from environment variables and the repo-root `.env`.
+
+Field names match `.env.example` (case-insensitive). Secrets are `SecretStr`, so they
+print as '**********' in reprs, logs and tracebacks.
+"""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# backend/app/core/config.py -> parents[3] is the repo root, where .env lives.
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+WEAK_JWT_SECRETS = {"", "change-me"}
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env",
+        env_file_encoding="utf-8",
+        # .env also holds values for docker compose (POSTGRES_USER, SEARXNG_SECRET...)
+        extra="ignore",
+    )
+
+    # App
+    app_env: Literal["dev", "test", "prod"] = "dev"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    jwt_secret: SecretStr = SecretStr("change-me")
+    jwt_expire_minutes: int = Field(default=60, gt=0)
+    max_upload_mb: int = Field(default=25, gt=0)
+
+    # Postgres / Redis. The DB URL embeds a password, hence SecretStr.
+    database_url: SecretStr = SecretStr("postgresql+asyncpg://rag:rag@127.0.0.1:5433/rag")
+    redis_url: str = "redis://127.0.0.1:6379/0"
+
+    # LLM. Cloud providers are allowed only for the synthetic sample corpus (ADR-003, I8).
+    llm_provider: Literal["ollama", "openai", "google_genai", "anthropic"] = "ollama"
+    llm_model: str = "llama3.1:8b"
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    llm_num_ctx: int = Field(default=8192, gt=0)
+
+    # Retrieval models
+    embedding_model: str = "BAAI/bge-m3"
+    reranker_model: str = "BAAI/bge-reranker-v2-m3"
+
+    # Web search
+    searxng_url: str = "http://127.0.0.1:8080"
+    web_search_enabled: bool = True
+
+    # Evaluation only (RAGAS judge on the synthetic corpus)
+    gemini_api_key: SecretStr | None = None
+
+    @field_validator("gemini_api_key", mode="before")
+    @classmethod
+    def _empty_key_is_none(cls, v: object) -> object:
+        return None if v in ("", None) else v
+
+    @field_validator("ollama_base_url", "searxng_url")
+    @classmethod
+    def _strip_trailing_slash(cls, v: str) -> str:
+        return v.rstrip("/")
+
+    @model_validator(mode="after")
+    def _prod_needs_strong_jwt_secret(self) -> "Settings":
+        secret = self.jwt_secret.get_secret_value()
+        if self.app_env == "prod" and (secret in WEAK_JWT_SECRETS or len(secret) < 32):
+            raise ValueError("JWT_SECRET must be a random string of 32+ chars when APP_ENV=prod")
+        return self
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
