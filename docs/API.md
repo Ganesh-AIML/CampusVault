@@ -2,7 +2,7 @@
 
 Base path: `/api`. JSON unless stated. Auth: JWT in an httpOnly, `SameSite=Strict` cookie set by `/auth/login`. The server derives the user from the cookie only.
 
-Status: **planned**. Update this file whenever an endpoint changes.
+Status: auth, documents, chat (with web permission), settings and health are **implemented**; projects and admin users/stats are planned. Update this file whenever an endpoint changes.
 
 ## Auth
 | Method | Path | Role | Notes |
@@ -24,7 +24,7 @@ Status: **planned**. Update this file whenever an endpoint changes.
 ### SSE events (`text/event-stream`)
 | Event | Data |
 |---|---|
-| `route` | `{route: "cache"\|"question"\|"summarise"\|"small_talk"\|"web"}` |
+| `route` | `{route: "cache"\|"question"\|"summarise"\|"small_talk"\|"remember"\|"web"}` |
 | `token` | `{text}` |
 | `sources` | `[{kb: "global"\|"private"\|"web", document_id?, title, page?, url?}]` |
 | `permission_request` | `{request_id, query}` (stream then ends; client calls `/permission`) |
@@ -48,11 +48,13 @@ Status: **planned**. Update this file whenever an endpoint changes.
 | GET | `/documents/{id}` | faculty | 404 if not owned |
 | DELETE | `/documents/{id}` | faculty | removes chunks, index entries, file |
 
-## Settings
+## Settings (implemented, Phase 6)
 | Method | Path | Role | Notes |
 |---|---|---|---|
 | GET | `/me/settings` | faculty | `{web_search_mode: "ask"\|"always", web_search_enabled_globally}` |
 | PATCH | `/me/settings` | faculty | revoke "Always allow" by setting `ask` |
+| GET | `/me/preferences` | faculty | saved preferences `[{id, text}]` ("remember that ...") |
+| DELETE | `/me/preferences/{id}` | faculty | 404 if not the caller's |
 
 ## Admin
 | Method | Path | Notes |

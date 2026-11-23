@@ -48,12 +48,12 @@ Tick items as they are completed (wired into the live path and tested). One phas
 - [x] Summarise path (map-reduce)
 
 ## Phase 6: Agent and web search
-- [ ] Embedding router
-- [ ] Agent node with tools: `web_search`, `summarize_document`, `list_my_documents`
-- [ ] PII scrubber + tests
-- [ ] Permission flow: `interrupt()`, Always / Once / Deny, settings revoke, admin switch, audit log
-- [ ] SearXNG integration; web results reranked; web answers not cached
-- [ ] Long-term user preferences (LangGraph Store)
+- [x] Embedding router
+- [x] Agent node with tools: `web_search`, `summarize_document`, `list_my_documents`
+- [x] PII scrubber + tests
+- [x] Permission flow: `interrupt()`, Always / Once / Deny, settings revoke, admin switch, audit log
+- [x] SearXNG integration; web results reranked; web answers not cached
+- [x] Long-term user preferences (LangGraph Store)
 
 ## Phase 7: Evaluation and optimisation
 - [ ] RAGAS (faithfulness, answer relevancy, context precision, context recall) with Gemini judge on sample corpus

@@ -65,6 +65,16 @@ Script: `uv run python -m eval.run_gate` (live retriever, ADR-023 config, top 5;
 
 Same logistic regression at lower cut-offs (leave-one-out): p >= 0.4 gives false refusals 0.167 / false answers 0.15; p >= 0.3 gives 0.083 / 0.40. Most refused answerable items are paraphrases with a low reranker score even though the right section is retrieved first (for example "remedial classes" vs a section titled "Students Below 10"), and follow-ups asked without their context.
 
+### Router (ADR-007)
+Script: `uv run python -m eval.run_router` on `backend/eval/datasets/router.jsonl` (32 held-out utterances: 14 question, 10 small talk, 8 summarise; none is a router example). BGE-M3 on CUDA, margin 0.05.
+
+| Date | Router examples | Accuracy | Question recall | Small-talk precision | Summarise recall | Report |
+|---|---|---|---|---|---|---|
+| 2026-11-23 | initial set | 0.969 | 0.929 | 1.000 | 1.000 | `router_20261123T163202Z.json` |
+| 2026-11-23 | + "which documents do I have", "list my uploaded files" as question examples (added after the live smoke test routed that question to small talk) | 0.938 | 0.929 | 1.000 | 0.875 | `router_20261123T164835Z.json` |
+
+The second run's extra miss sends a summary request to the question path, which still answers from the documents; no question was routed to small talk (the costly error: no retrieval) in either run.
+
 ### RAGAS
 | Date | Pipeline | Judge | Faithfulness | Answer relevancy | Context precision | Context recall |
 |---|---|---|---|---|---|---|

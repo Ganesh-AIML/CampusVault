@@ -152,3 +152,19 @@ Format: Status · Decision · Why · Consequences. Do not edit an accepted ADR t
     - High: rerank the fused top 40, use 8 sources, detailed answer.
 - **Why:** Faculty work in separate contexts (a course, NAAC criterion work, a research proposal); a project keeps those files and chats together and puts its files in front of the retriever. Effort exposes a measured trade-off: reranking the top 40 cost 45% more retrieval time for about one extra item of Recall@5 (EVALUATION.md), and answer length drives generation time on a 12 tok/s model.
 - **Consequences:** New `projects` table, `threads.project_id` and `documents.project_id`; the retriever gains a project scope; the answer cache key includes the project's KB version and the effort level; isolation tests cover projects. Effort levels are measured with `eval/run_retrieval.py` before the UI ships them.
+
+## ADR-026: Phase 6 agent and web search: details of ADR-007 and ADR-008
+- **Status:** Accepted (2026-11-23)
+- **Decision:**
+  - **Router:** BGE-M3 similarity to labelled examples, margin 0.05 over "question", plus explicit commands ("summarise ...", "remember that ..."). A summary route chosen by similarity falls back to the question path when no document name matches.
+  - **Agent step** runs only when the gate or the LLM finds no answer in the KBs. qwen3 picks one tool by function calling: `web_search`, `list_my_documents`, `summarize_document` (or none). It sees only the standalone question, never retrieved text, so instructions planted in documents cannot steer it.
+  - **Web search:**
+    - The proposed query is PII-scrubbed (emails, phones, extensions, Aadhaar, PAN, roll numbers, long digit runs, titled names, the user's name, and names from the user's private documents) before the user sees it.
+    - The admin switch, then the user's mode, decides: off → refuse; "always" → search; "ask" → `interrupt()`, and the SSE stream ends with `permission_request`. `POST /threads/{id}/permission` resumes with always / once / deny, and "always" sets the user's mode (revocable in settings).
+    - A new message while a request is pending counts as deny.
+    - Every outcome is a `web_search_audit` row; `query_sent` is set only when the query actually left the machine.
+  - **Web results:** SearXNG snippets only (no page fetches, so one outbound request per approval), reranked locally; web answers are never cached.
+  - **Preferences:** saved only on explicit "remember ..." commands, in the LangGraph Postgres Store, at most 10 per user, listed and deleted at `/api/me/preferences`, included in answer prompts and in the cache key.
+  - **Answer guards:** a refusal from the answering LLM is held back (not streamed) and handed to the agent. A question naming a year that no retrieved passage mentions is treated as unanswerable. `PROMPT_VERSION` is bumped whenever prompts or answering logic change, so stale cached answers expire.
+- **Why:** Keeps the fixed-graph design (ADR-002) while letting the model choose among a few safe actions; the only outbound data stays a short, scrubbed query the user has seen.
+- **Consequences / known limits:** The 8B model can still answer a question from a related but wrong passage (live example: "latest UGC regulations in 2026" answered with the 2009 anti-ragging regulation cited in a 2026 policy); the year guard catches only years absent from the passages. Phase 7 measures faithfulness with RAGAS. Snippet-only web answers can be thin.
