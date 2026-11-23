@@ -1,0 +1,32 @@
+{"text": "hiya", "route": "small_talk"}
+{"text": "thanks a lot!", "route": "small_talk"}
+{"text": "good afternoon", "route": "small_talk"}
+{"text": "what are you able to help me with?", "route": "small_talk"}
+{"text": "cheers, that was useful", "route": "small_talk"}
+{"text": "see you tomorrow", "route": "small_talk"}
+{"text": "are you an AI?", "route": "small_talk"}
+{"text": "nice work", "route": "small_talk"}
+{"text": "hello, I am new here", "route": "small_talk"}
+{"text": "okay thank you", "route": "small_talk"}
+{"text": "can you summarise the anti-ragging policy", "route": "summarise"}
+{"text": "key takeaways from the purchase procedure document", "route": "summarise"}
+{"text": "short summary of my exam cell minutes please", "route": "summarise"}
+{"text": "give an overview of the library rules", "route": "summarise"}
+{"text": "sum up the training and placement policy for me", "route": "summarise"}
+{"text": "what does the mentor mentee guidelines document cover overall", "route": "summarise"}
+{"text": "highlights of the scholarships guide", "route": "summarise"}
+{"text": "brief me on the IT acceptable use policy", "route": "summarise"}
+{"text": "what is the late fee for the ESE exam form", "route": "question"}
+{"text": "how many days of earned leave can I accumulate", "route": "question"}
+{"text": "who is the controller of examinations", "route": "question"}
+{"text": "is a medical certificate needed for 3 days of sick leave", "route": "question"}
+{"text": "how much is the hostel caution deposit", "route": "question"}
+{"text": "when does the odd semester ESE start", "route": "question"}
+{"text": "what grade is 72 marks", "route": "question"}
+{"text": "how do I apply for conference registration support", "route": "question"}
+{"text": "what happens if a student is caught copying", "route": "question"}
+{"text": "how many students in my class failed UT1", "route": "question"}
+{"text": "what is the GATE 2027 exam date", "route": "question"}
+{"text": "how do I reset my TCET-ERP password", "route": "question"}
+{"text": "thanks, and what is the revaluation fee?", "route": "question"}
+{"text": "hi, when is the Diwali break?", "route": "question"}

@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-23",
+  "margin": 0.05,
+  "items": 32,
+  "accuracy": 0.969,
+  "per_route": {
+    "question": {
+      "precision": 1.0,
+      "recall": 0.929,
+      "n": 14
+    },
+    "small_talk": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "n": 10
+    },
+    "summarise": {
+      "precision": 0.889,
+      "recall": 1.0,
+      "n": 8
+    }
+  },
+  "confusion": {
+    "question->question": 13,
+    "question->summarise": 1,
+    "small_talk->small_talk": 10,
+    "summarise->summarise": 8
+  },
+  "errors": [
+    {
+      "text": "how much is the hostel caution deposit",
+      "gold": "question",
+      "pred": "summarise"
+    }
+  ]
+}

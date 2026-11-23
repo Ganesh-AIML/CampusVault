@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-23",
+  "margin": 0.05,
+  "items": 32,
+  "accuracy": 0.938,
+  "per_route": {
+    "question": {
+      "precision": 0.929,
+      "recall": 0.929,
+      "n": 14
+    },
+    "small_talk": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "n": 10
+    },
+    "summarise": {
+      "precision": 0.875,
+      "recall": 0.875,
+      "n": 8
+    }
+  },
+  "confusion": {
+    "question->question": 13,
+    "question->summarise": 1,
+    "small_talk->small_talk": 10,
+    "summarise->question": 1,
+    "summarise->summarise": 7
+  },
+  "errors": [
+    {
+      "text": "what does the mentor mentee guidelines document cover overall",
+      "gold": "summarise",
+      "pred": "question"
+    },
+    {
+      "text": "how much is the hostel caution deposit",
+      "gold": "question",
+      "pred": "summarise"
+    }
+  ]
+}
