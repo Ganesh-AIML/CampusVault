@@ -1,7 +1,7 @@
 # Dev infrastructure. Ollama and the API run natively (GPU access); these run in Docker.
 # All ports bind to 127.0.0.1 so nothing is reachable from the network.
 #   docker compose up -d        start
-#   docker compose ps           status (all three should be "healthy")
+#   docker compose ps           status (all four should be "healthy")
 #   docker compose down         stop (data kept in named volumes)
 
 name: college-rag
@@ -59,6 +59,27 @@ services:
       start_period: 15s
     restart: unless-stopped
 
+  chroma:
+    # Vector store server: the API (reads) and the ingestion worker (writes) are separate
+    # processes, and Chroma's embedded mode is not safe across processes. Same version as the
+    # Python client in backend/uv.lock.
+    image: chromadb/chroma:1.5.9
+    environment:
+      ANONYMIZED_TELEMETRY: "FALSE"
+    ports:
+      # host 8001: 8000 is the API
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - chroma_data:/data
+    healthcheck:
+      # the image has no curl or wget; use bash's /dev/tcp
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /api/v2/heartbeat HTTP/1.0\r\n\r\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
 volumes:
   pg_data:
   redis_data:
+  chroma_data:
