@@ -263,3 +263,61 @@ def render_sample(tmp_path, monkeypatch, fmt: str = "pdf", extra: str = ""):
     (doc,) = gen.load_corpus(tmp_path / "src")
     entry = gen.render(doc)
     return tmp_path / "out" / entry["path"]
+
+
+# ---- retrieval fixtures ---------------------------------------------------------------
+
+
+def overlap_rerank(query: str, texts: list[str]) -> list[float]:
+    """Fake cross-encoder: share of query words found in the text."""
+    import re
+
+    q = set(re.findall(r"[a-z0-9]+", query.lower()))
+    return [len(q & set(re.findall(r"[a-z0-9]+", t.lower()))) / max(len(q), 1) for t in texts]
+
+
+def retrieve(client, user: dict, query: str, cfg=None):
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.api.deps import AuthUser
+    from app.retrieval.retriever import Bm25Cache, Retriever
+
+    settings = client.app.state.settings
+    retriever = Retriever(
+        chroma_store(settings),
+        Bm25Cache(settings.bm25_dir),
+        lambda q: fake_embed([q])[0],
+        overlap_rerank,
+    )
+    auth = AuthUser(uuid.UUID(user["id"]), user["email"], user["name"], user["role"])
+
+    async def run():
+        engine = create_async_engine(settings.database_url.get_secret_value(), poolclass=NullPool)
+        try:
+            async with AsyncSession(engine) as db:
+                return await retriever.retrieve(db, auth, query, cfg)
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(run())
+
+
+@pytest.fixture
+def corpus(db_client, tmp_path, monkeypatch):
+    """Global rules (admin), Mehta's private minutes with a secret, Shah's private notes."""
+    users = {}
+    users["admin"] = login(db_client, ADMIN).json()
+    rules = render_sample(tmp_path / "g", monkeypatch, "pdf").read_bytes()
+    upload(db_client, rules, "rules.pdf", path="/api/admin/documents")
+    users["mehta"] = login(db_client, MEHTA).json()
+    secret = "\n## 3. Vault\nThe strongroom access code is MANGO-LANTERN-4821.\n"
+    mehta_pdf = render_sample(tmp_path / "m", monkeypatch, "pdf", extra=secret).read_bytes()
+    users["mehta_doc"] = upload(db_client, mehta_pdf, "minutes.pdf").json()["id"]
+    users["shah"] = login(db_client, SHAH).json()
+    notes = "\n## 3. Projects\nGroup 7 builds a Marathi speech recogniser for KESTREL-9047.\n"
+    shah_pdf = render_sample(tmp_path / "s", monkeypatch, "pdf", extra=notes).read_bytes()
+    upload(db_client, shah_pdf, "projects.pdf")
+    run_worker(db_client.app.state.settings)
+    return users

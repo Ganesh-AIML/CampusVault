@@ -100,6 +100,17 @@ class ChromaStore:
         got = col.get(include=["documents"])
         return list(got["ids"]), list(got["documents"])
 
+    def get(self, name: str, ids: list[str]) -> dict[str, tuple[str, dict[str, Any]]]:
+        """{id: (text, metadata)} for the ids that exist in the collection."""
+        col = self._collection(name, create=False)
+        if col is None or not ids:
+            return {}
+        got = col.get(ids=ids, include=["documents", "metadatas"])
+        return {
+            i: (t, m or {})
+            for i, t, m in zip(got["ids"], got["documents"], got["metadatas"], strict=True)
+        }
+
     def count(self, name: str) -> int:
         col = self._collection(name, create=False)
         return 0 if col is None else col.count()

@@ -33,6 +33,28 @@ def get_embedder(model_name: str, device: str) -> Any:
     return model
 
 
+@lru_cache(maxsize=2)
+def get_reranker(model_name: str, device: str) -> Any:
+    import torch
+    from sentence_transformers import CrossEncoder
+
+    dtype = torch.float16 if device == "cuda" else torch.float32
+    return CrossEncoder(
+        model_name, device=device, max_length=512, model_kwargs={"torch_dtype": dtype}
+    )
+
+
+def rerank_scores(
+    query: str, texts: list[str], model_name: str, device: str, batch_size: int = 16
+) -> list[float]:
+    """Relevance score per text (higher = more relevant); bge rerankers output a logit."""
+    if not texts:
+        return []
+    model = get_reranker(model_name, device)
+    scores = model.predict([(query, t) for t in texts], batch_size=batch_size)
+    return [float(s) for s in scores]
+
+
 @lru_cache(maxsize=4)
 def get_tokenizer(model_name: str) -> Any:
     from transformers import AutoTokenizer

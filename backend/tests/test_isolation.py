@@ -94,3 +94,18 @@ def test_private_chunks_only_in_owner_indexes(db_client, tmp_path, monkeypatch):
     mehta_ids = set(store.all_chunks(mehta_col)[0])
     assert mehta_ids and not {h.id for h in hits} & mehta_ids
     assert Bm25Index.load(settings.bm25_dir, GLOBAL_COLLECTION) is None
+
+
+def test_retrieval_never_returns_another_users_chunks(db_client, corpus):
+    """Phase 4: Shah asks for Mehta's secret by name; the retriever opens only the global KB
+    and Shah's own KB, so nothing from Mehta's document can come back. The admin sees global
+    chunks only."""
+    from conftest import retrieve
+
+    for user, query in [
+        (corpus["shah"], "strongroom access code MANGO-LANTERN-4821 vault"),
+        (corpus["admin"], "strongroom access code MANGO-LANTERN-4821 vault"),
+    ]:
+        passages = retrieve(db_client, user, query)
+        assert all("MANGO-LANTERN-4821" not in p.context for p in passages)
+    assert all(p.scope == "global" for p in retrieve(db_client, corpus["admin"], "vault code"))
