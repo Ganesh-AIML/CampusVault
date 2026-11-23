@@ -35,6 +35,15 @@ Owner: Ganesh Singh (B.Tech AI & ML, TCET). This is a portfolio project aimed at
    - Push to `origin main` after every 3 commits, and at the end of a session if unpushed commits remain.
    - Remote: https://github.com/Ganesh-AIML/CampusVault.git
    - Never commit failing or half-done work, `.env`, data, model files or secrets. Never force-push or rewrite pushed history without asking.
+   - Message format (Conventional Commits):
+     ```
+     <type>[optional scope]: <description>
+
+     [optional body]
+
+     [optional footer(s)]
+     ```
+     Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`. Scope is the area, e.g. `auth`, `db`, `eval`, `corpus`, `infra`. Description in the imperative, lower case, no full stop. Example: `feat(auth): add cookie JWT login with Argon2id`.
 
 ## Non-negotiable rules
 
