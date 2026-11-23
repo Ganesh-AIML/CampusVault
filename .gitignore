@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Secrets (never commit)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Data, indexes, uploads, rendered sample docs (reproducible)
+# "data/*" (not "data/") so the .gitkeep exception below can apply
+data/*
+!data/.gitkeep
+
+# Private planning transcript (personal context, not part of the project)
+past-conversation.txt
+
+# Models and caches
+models/
+.cache/
+*.safetensors
+*.bin
+*.gguf
+
+# Eval run artefacts (summaries go into docs/EVALUATION.md)
+backend/eval/reports/*.jsonl
+
+# Logs
+logs/
+*.log
+
+# Node
+node_modules/
+frontend/dist/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

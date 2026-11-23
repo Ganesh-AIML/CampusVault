@@ -1,0 +1,105 @@
+# Architecture Decision Records
+
+Format: Status · Decision · Why · Consequences. Do not edit an accepted ADR to reverse it; add a new ADR that supersedes it.
+
+---
+
+## ADR-001: Corrective + Agentic RAG on an Advanced RAG core
+- **Status:** Accepted (2026-11-21)
+- **Decision:** Hybrid retrieval with reranking as the core; grade retrieval and fall back to web search (Corrective); use function calling for a few tools (Agentic). Skip Self-RAG, GraphRAG, HyDE, multi-query for now.
+- **Why:** Matches the requirements exactly (KB first, web when needed). Self-RAG needs a specially trained model; GraphRAG needs a large LLM to build the graph; HyDE and multi-query add an LLM call per question on slow local hardware.
+- **Consequences:** Retrieval quality carries most of the weight, so evaluation of retrieval is mandatory.
+
+## ADR-002: Fixed LangGraph workflow, not a free ReAct agent
+- **Status:** Accepted (2026-11-21)
+- **Decision:** A `StateGraph` with fixed nodes. The LLM decides only inside the agent node (which tool, with what arguments).
+- **Why:** 7 to 8B local models are unreliable in open-ended tool loops. A fixed graph is faster, predictable and testable node by node.
+- **Consequences:** Adding a capability means adding a node or tool explicitly.
+
+## ADR-003: Local-first LLM through Ollama, switchable provider
+- **Status:** Accepted (2026-11-21)
+- **Decision:** `init_chat_model` with Ollama as default. OpenAI, Gemini and Claude are configurable but only allowed on the synthetic sample corpus (e.g. as the RAGAS judge).
+- **Why:** The product promise is that confidential data never leaves the machine.
+- **Consequences:** Answer quality is bounded by an 8B model; retrieval and prompting must compensate.
+
+## ADR-004: Isolation by separate stores per user, not metadata filters
+- **Status:** Accepted (2026-11-21)
+- **Decision:** One Chroma collection and one BM25 index per user, plus one global scope. The retriever accepts an `AuthUser`, never a raw id.
+- **Why:** With a shared collection, one forgotten `where` filter leaks data. Separate stores make a leak require opening the wrong store by name, which the API cannot express.
+- **Consequences:** More collections to manage; a per-user index rebuild is small and cheap.
+
+## ADR-005: Reciprocal Rank Fusion for hybrid search
+- **Status:** Accepted (2026-11-21)
+- **Decision:** Fuse BM25 and dense rankings with RRF (k = 60), then rerank with a cross-encoder.
+- **Why:** BM25 and cosine scores are on different scales; RRF uses ranks only, needs no tuning and is robust.
+- **Consequences:** Weighted fusion can be compared in the ablation if needed.
+
+## ADR-006: Answerability gate from reranker features, not an LLM grader
+- **Status:** Accepted (2026-11-21)
+- **Decision:** Start with a threshold on the top rerank score; then train a scikit-learn logistic regression on features (top-1 score, top-1 minus top-2 gap, mean of top-3, BM25/dense overlap) using the golden set's answerable/unanswerable labels.
+- **Why:** Milliseconds instead of an extra LLM call; deterministic; measurable.
+- **Consequences:** Needs unanswerable questions in the golden set.
+
+## ADR-007: Embedding-based router instead of an LLM router
+- **Status:** Accepted (2026-11-21)
+- **Decision:** Compare the query embedding with labelled example utterances for `question`, `summarise`, `small_talk`; default to `question` when unsure.
+- **Why:** Saves an LLM call per question; BGE-M3 is already loaded.
+
+## ADR-008: Permissioned web search through SearXNG
+- **Status:** Accepted (2026-11-21)
+- **Decision:** Self-hosted SearXNG. The agent proposes a query via function calling; a PII scrubber cleans it; LangGraph `interrupt()` asks the user: Always allow / Allow once / Deny. Admin can disable web search globally. Every sent query is logged in `web_search_audit`.
+- **Why:** Web search is the only place data leaves the machine, so the user must see and approve it, like terminal-command approval in coding assistants.
+
+## ADR-009: No Pinecone; FAISS only as a benchmark
+- **Status:** Accepted (2026-11-21)
+- **Decision:** ChromaDB is the production store. FAISS is implemented behind the same interface to compare latency. Pinecone is not used.
+- **Why:** Pinecone is a cloud service and breaks the on-premise promise.
+
+## ADR-010: PostgreSQL for app data, Redis for cache, queue and rate limits
+- **Status:** Accepted (2026-11-21)
+- **Why:** Postgres also hosts the LangGraph checkpointer and store; Redis serves the answer cache, ARQ job queue and rate limiting.
+
+## ADR-011: bm25s for keyword search
+- **Status:** Accepted (2026-11-21)
+- **Decision:** Persist one bm25s index per scope; rebuild it on ingestion or deletion, never at query time.
+- **Why:** v1 rebuilt BM25 over the whole collection on every query. bm25s is fast and supports save/load.
+
+## ADR-012: Background ingestion with ARQ
+- **Status:** Accepted (2026-11-21)
+- **Why:** Uploads must not block chat. ARQ is asyncio-based and runs on Windows (RQ needs `fork`, Celery on Windows is awkward).
+
+## ADR-013: React + Vite + TypeScript frontend
+- **Status:** Accepted (2026-11-21)
+- **Why:** Streaming, permission modal and citations are easier to build cleanly than in v1's vanilla JS; Ganesh already works in React.
+
+## ADR-014: Python 3.12 with uv
+- **Status:** Accepted (2026-11-21)
+- **Why:** Fast installs and a lockfile for reproducible CI.
+
+## ADR-015: Synthetic sample corpus
+- **Status:** Accepted (2026-11-21)
+- **Decision:** Generate realistic TCET-style documents from public information, each stamped "Sample: not an official TCET document", with fictional people.
+- **Why:** No real confidential data in the repo; evaluation needs a known corpus with known answers.
+
+## ADR-016: Clean rewrite in a new folder
+- **Status:** Accepted (2026-11-21)
+- **Decision:** v2 lives in `C:\Users\ganesh\Desktop\college-rag-assistant`. v1 stays untouched as a reference.
+- **Why:** v1's core paths need rewriting (see V1_REVIEW.md); a clean structure is faster than patching.
+
+## ADR-017: Dev services bind to loopback; Docker Postgres on host port 5433
+- **Status:** Accepted (2026-11-21)
+- **Decision:** Every container port in `docker-compose.yml` is published on `127.0.0.1` only. Postgres uses host port 5433. Clients use `127.0.0.1`, not `localhost`.
+- **Why:** Postgres and Redis run with dev passwords (or none); on a college LAN, `0.0.0.0` would expose them to every machine. Port 5432 is already used by a native PostgreSQL 17 service on this laptop. On Windows, `localhost` resolves to IPv6 `::1` first and each refused attempt stalls about 2 s before falling back to IPv4 (measured: health checks timed out at 2 s via `localhost`, 13 to 75 ms via `127.0.0.1`).
+- **Consequences:** `.env.example` and config defaults use `127.0.0.1:5433`. Remote access, if ever needed, goes through the API, never directly to the stores.
+
+## ADR-018: Content-free logging enforced by a field allowlist
+- **Status:** Accepted (2026-11-21)
+- **Decision:** App code logs through `log_event(logger, "event.name", **fields)`. Only field names on `SAFE_FIELDS` (ids, counts, timings, labels, status codes) are written; other fields are dropped and only their names are recorded. App loggers never interpolate `%s` args. Exceptions outside dev are logged by type only. `httpx`/`httpcore` loggers are raised to WARNING because they print full request URLs, which would include SearXNG search queries.
+- **Why:** SECURITY.md I7 says logs contain no questions, answers or document text. A denylist ("redact fields named question") fails open when someone invents a new field name; an allowlist fails closed.
+- **Consequences:** A new safe field must be added to `SAFE_FIELDS` deliberately. Tests in `tests/test_logging.py` plant a secret phrase and assert it never appears.
+
+## ADR-019: PyTorch from the CUDA index on Windows, CPU index on Linux
+- **Status:** Accepted (2026-11-21)
+- **Decision:** `torch` comes from `download.pytorch.org/whl/cu130` on Windows (RTX 4050, driver 610.91 supports CUDA 13) and from the CPU index on Linux, configured with `[tool.uv.sources]` markers. One `uv.lock` covers both.
+- **Why:** PyPI's Windows wheel is CPU-only, so the GPU would be unused. GitHub Actions has no GPU, and the CPU wheel is far smaller to download in CI.
+- **Consequences:** Phase 9's Linux Docker image for the API runs embeddings on CPU unless a CUDA base image is chosen then.
