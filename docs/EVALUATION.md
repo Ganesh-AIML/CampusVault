@@ -40,10 +40,20 @@ Failures: llama3.1:8b called a tool on 3 of 5 "no tool" prompts (web_search twic
 | Date | Config | Recall@5 | Precision@5 | MRR@10 | NDCG@10 | Retrieval p50 (ms) |
 |---|---|---|---|---|---|---|
 | 2026-11-23 | Baseline (v1-like: per-page 500-char chunks, BGE-M3 dense, no OCR); commit 4662577, `eval/run_retrieval.py --pipeline baseline`, 60 scored golden items, 583 chunks | 0.792 | 0.320 | 0.782 | 0.738 | 32.0 |
-| | + structure-aware chunks | | | | | |
-| | + hybrid BM25 + dense (RRF) | | | | | |
-| | + cross-encoder rerank | | | | | |
-| | + parent expansion | | | | | |
+| 2026-11-23 | + structure-aware chunks and OCR, dense only (live retriever over the ingested stack: 623 chunks, global + own private KB) | 0.822 | 0.247 | 0.828 | 0.797 | 46.0 |
+| 2026-11-23 | + hybrid BM25 + dense (RRF k=60, 20 per list) | 0.758 | 0.227 | 0.787 | 0.771 | 59.5 |
+| 2026-11-23 | + cross-encoder rerank (bge-reranker-v2-m3, fused top 20) | 0.883 | 0.277 | 0.915 | 0.887 | 278.8 |
+| 2026-11-23 | + parent expansion (chosen, ADR-023) | 0.883 | 0.277 | 0.915 | 0.887 | 278.9 |
+| 2026-11-23 | Variant: dense + rerank + parent expansion, no BM25 | 0.883 | 0.277 | 0.898 | 0.871 | 275.0 |
+| 2026-11-23 | Variant: full, reranking the fused top 40 | 0.900 | 0.283 | 0.903 | 0.881 | 405.2 |
+
+Live rows: `uv run python -m eval.run_retrieval --pipeline dense hybrid rerank full dense_rerank full_pool40` on the RTX 4050 (query embedding and reranking on CUDA fp16), after `scripts.ingest_sample` (CPU embeddings). Reports: `backend/eval/reports/retrieval_*_20261123T15*.json`. Same 60 scored items, so one item is about 0.017 of recall; differences under about 0.03 are within noise.
+
+Reading the table:
+- Structure-aware chunks plus OCR lift the scanned documents from Recall@5 0.20 to 0.80 (5 items), and section-aligned chunks raise MRR. Precision@5 drops versus the baseline because the baseline's several 500-character pieces of one page often all hit the same labelled section; one chunk per section is the better unit for answering.
+- BM25 fused with equal weight hurts before reranking (paraphrased questions fall from 0.865 to 0.656 Recall@5): keyword lists push in chunks that share words but not meaning. After the cross-encoder, the hybrid pool beats dense-only on ranking (MRR 0.915 vs 0.898) and on scans and follow-ups, so BM25 stays as a candidate source.
+- Parent expansion does not change these retrieval metrics because most sections fit in one chunk; it is kept for answer quality (whole sections as context), to be measured with RAGAS.
+- Weak spots left: follow-up questions (need the condense step, Phase 5) and multi-part questions (Recall@5 0.833).
 
 ### Answerability gate
 | Date | Method | Precision | Recall | False-refusal rate |

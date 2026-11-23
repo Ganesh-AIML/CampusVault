@@ -3,42 +3,42 @@
 Tick items as they are completed (wired into the live path and tested). One phase may span several sessions.
 
 ## Phase 0: Setup
-- [ ] `git init`, `.gitignore` verified, create GitHub repo (ask Ganesh: name, public/private)
-- [ ] Install `uv`; `backend/pyproject.toml`; ruff + pytest configured
-- [ ] `docker-compose.yml` for Postgres, Redis, SearXNG (JSON output enabled)
-- [ ] `core/config.py` (pydantic-settings, `.env`), structured logging without content
-- [ ] Update Ollama; pull `llama3.1:8b` and `qwen3:8b`
-- [ ] Benchmark on RTX 4050: tokens/s, tool-calling reliability, VRAM with embedder/reranker on GPU vs CPU → record in EVALUATION.md, choose model (ADR)
-- [ ] GitHub Actions skeleton: ruff + pytest
+- [x] `git init`, `.gitignore` verified, create GitHub repo (ask Ganesh: name, public/private)
+- [x] Install `uv`; `backend/pyproject.toml`; ruff + pytest configured
+- [x] `docker-compose.yml` for Postgres, Redis, SearXNG (JSON output enabled)
+- [x] `core/config.py` (pydantic-settings, `.env`), structured logging without content
+- [x] Update Ollama; pull `llama3.1:8b` and `qwen3:8b`
+- [x] Benchmark on RTX 4050: tokens/s, tool-calling reliability, VRAM with embedder/reranker on GPU vs CPU → record in EVALUATION.md, choose model (ADR)
+- [x] GitHub Actions skeleton: ruff + pytest
 
 ## Phase 1: Sample data and evaluation harness
-- [ ] Research public TCET facts (web search) → notes in TEST_DATA.md
-- [ ] `backend/scripts/generate_sample_docs.py`: ~25 global docs + private docs for 3 faculty (PDF, DOCX, 2 scanned PDFs)
-- [ ] Golden set (~80 questions, JSONL) with expected doc/section/page and reference answers; Ganesh spot-checks
-- [ ] `eval/metrics.py`: Recall@k, Precision@k, MRR, NDCG; `eval/run_retrieval.py` with configurable pipelines
-- [ ] **Baseline**: reproduce v1 retrieval (500-char chunks, dense top-5) and record numbers
+- [x] Research public TCET facts (web search) → notes in TEST_DATA.md
+- [x] `backend/scripts/generate_sample_docs.py`: ~25 global docs + private docs for 3 faculty (PDF, DOCX, 2 scanned PDFs)
+- [x] Golden set (~80 questions, JSONL) with expected doc/section/page and reference answers; Ganesh spot-checks
+- [x] `eval/metrics.py`: Recall@k, Precision@k, MRR, NDCG; `eval/run_retrieval.py` with configurable pipelines
+- [x] **Baseline**: reproduce v1 retrieval (500-char chunks, dense top-5) and record numbers
 
 ## Phase 2: Core backend
-- [ ] SQLAlchemy models + Alembic migration (ARCHITECTURE §6)
-- [ ] Auth: login/logout/me, Argon2, JWT httpOnly cookie, roles, `AuthUser` dependency
-- [ ] `backend/scripts/seed_users.py` (1 admin, 3 faculty, fictional)
-- [ ] Documents API: upload (validation, uuid names), list, delete; global vs private by role
-- [ ] ARQ worker wiring; status transitions; health endpoint
-- [ ] `tests/test_isolation.py` skeleton (grows each phase)
+- [x] SQLAlchemy models + Alembic migration (ARCHITECTURE §6)
+- [x] Auth: login/logout/me, Argon2, JWT httpOnly cookie, roles, `AuthUser` dependency
+- [x] `backend/scripts/seed_users.py` (1 admin, 3 faculty, fictional)
+- [x] Documents API: upload (validation, uuid names), list, delete; global vs private by role
+- [x] ARQ worker wiring; status transitions; health endpoint
+- [x] `tests/test_isolation.py` skeleton (grows each phase)
 
 ## Phase 3: Ingestion
-- [ ] Loaders: PDF (PyMuPDF), DOCX, OCR fallback for image-only pages
-- [ ] Structure-aware chunking: sections (parents) + ~300-token children with overlap
-- [ ] Model registry: BGE-M3 loaded once; batch embedding
-- [ ] Writes: Chroma per scope, bm25s per scope, sections table; SHA-256 dedupe; KB version bump
-- [ ] Delete/replace reverses writes
-- [ ] Ingest sample corpus via script
+- [x] Loaders: PDF (PyMuPDF), DOCX, OCR fallback for image-only pages
+- [x] Structure-aware chunking: sections (parents) + ~300-token children with overlap
+- [x] Model registry: BGE-M3 loaded once; batch embedding
+- [x] Writes: Chroma per scope, bm25s per scope, sections table; SHA-256 dedupe; KB version bump
+- [x] Delete/replace reverses writes
+- [x] Ingest sample corpus via script
 
 ## Phase 4: Retrieval
-- [ ] Dense and BM25 retrievers per scope; run in parallel across global + private
-- [ ] RRF fusion; cross-encoder rerank; parent expansion
-- [ ] Eval ablation: naive → +structured chunks → +hybrid RRF → +rerank → +parent expansion
-- [ ] Choose reranker and k values from results (ADR)
+- [x] Dense and BM25 retrievers per scope; run in parallel across global + private
+- [x] RRF fusion; cross-encoder rerank; parent expansion
+- [x] Eval ablation: naive → +structured chunks → +hybrid RRF → +rerank → +parent expansion
+- [x] Choose reranker and k values from results (ADR)
 
 ## Phase 5: Answering
 - [ ] Generation prompt with citations; SSE streaming

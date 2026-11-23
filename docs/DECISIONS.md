@@ -121,3 +121,9 @@ Format: Status · Decision · Why · Consequences. Do not edit an accepted ADR t
 - **Decision:** `llama3.1:8b` and `mistral:7b-instruct` were removed from Ollama at Ganesh's request; `qwen3:8b` is the only local model.
 - **Why:** Disk space (about 9 GB) and no planned use: the benchmark already chose qwen3:8b, and the provider switch (ADR-003) covers comparisons.
 - **Consequences:** Re-running the Phase 0 comparison needs `ollama pull llama3.1:8b` first. `eval/bench_models.py` now defaults to qwen3:8b only.
+
+## ADR-023: Retrieval pipeline: hybrid RRF, rerank the top 20, parent expansion
+- **Status:** Accepted (2026-11-23)
+- **Decision:** Per question, dense (BGE-M3) and BM25 search over the global KB and the caller's own private KB, 20 candidates per list; RRF (k = 60); keep the fused top 20; rerank with bge-reranker-v2-m3; keep the best chunk per section and attach the full section text; return the top 5. Chunks whose document is deleted or not ready are dropped by a Postgres check before reranking.
+- **Why (EVALUATION.md, Retrieval ablation):** Recall@5 0.883, MRR@10 0.915 and NDCG@10 0.887 against the v1-like baseline's 0.792 / 0.782 / 0.738, at 279 ms p50. Dense-only with the same reranker got MRR 0.898; reranking the top 40 gained one item of recall but lost ranking quality and cost 45% more time. bge-reranker-base was not compared (download skipped); revisit only if latency becomes a problem.
+- **Consequences:** BM25 must never be used without the reranker (it lowered recall on its own). The reranker is required on the GPU (ADR-020).
