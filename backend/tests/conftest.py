@@ -343,10 +343,26 @@ def default_responder(system: str, user: str) -> str:
         return "- note from this part"
     if system == prompts.REDUCE_SYSTEM:
         return "- Point one.\n- Point two.\n- Point three.\n- Point four.\n- Point five."
-    if system == prompts.ANSWER_SYSTEM:
+    if system.startswith(prompts.ANSWER_SYSTEM):
         if "10%" in user:
             return "The Principal may condone up to 10% on medical grounds [1]."
         return prompts.REFUSAL
+    if system.startswith(prompts.WEB_ANSWER_SYSTEM):
+        if "UGC" in user:
+            return "UGC notified the 2026 regulations on 1 June 2026 [1]."
+        return prompts.REFUSAL
+    if system == prompts.AGENT_SYSTEM:
+        low = user.lower()
+        if "documents do i have" in low or "my files" in low:
+            return {"tool": "list_my_documents", "args": {}}
+        if "summary of" in low:
+            return {"tool": "summarize_document", "args": {"document_name": "rules"}}
+        if any(w in low for w in ("ugc", "news", "gate 2027", "parmar")):
+            # proposes a query; the PII test checks that names are scrubbed before asking
+            return {"tool": "web_search", "args": {"query": user.replace("?", "")}}
+        return "That is a private matter I cannot look up."
+    if system.startswith(prompts.SMALL_TALK_SYSTEM):
+        return "Hello! Ask me about college rules or your documents."
     return "ok"
 
 
@@ -363,19 +379,28 @@ def make_fake_llm(responder=default_responder):
         def _llm_type(self) -> str:
             return "fake"
 
-        def _reply(self, messages) -> str:
+        def _reply(self, messages):
             system = messages[0].content if len(messages) > 1 else ""
             self.calls.append(system)
             self.seen.append(messages[-1].content)
             return responder(system, messages[-1].content)
 
+        def bind_tools(self, tools, **kw):
+            return self  # the responder decides tool calls from the agent prompt
+
         def _generate(self, messages, stop=None, run_manager=None, **kw):
-            return ChatResult(
-                generations=[ChatGeneration(message=AIMessage(self._reply(messages)))]
-            )
+            out = self._reply(messages)
+            if isinstance(out, dict):
+                msg = AIMessage(
+                    "", tool_calls=[{"name": out["tool"], "args": out["args"], "id": "call_1"}]
+                )
+            else:
+                msg = AIMessage(out)
+            return ChatResult(generations=[ChatGeneration(message=msg)])
 
         def _stream(self, messages, stop=None, run_manager=None, **kw):
-            words = self._reply(messages).split(" ")
+            out = self._reply(messages)
+            words = (out if isinstance(out, str) else "").split(" ")
             for i, w in enumerate(words):
                 yield ChatGenerationChunk(message=AIMessageChunk(content=w if i == 0 else " " + w))
 
@@ -386,16 +411,32 @@ def make_fake_llm(responder=default_responder):
 def chat_client(db_client):
     """db_client whose chat runtime uses a fake LLM, fake embeddings and reranker, and a
     fixed gate (threshold 0.5 on the word-overlap rerank score)."""
+    from app.agent.web import WebResult
     from app.retrieval.gate import Gate
 
     llm = make_fake_llm()
+    sent: list[str] = []  # every query that would have left the machine
+
+    async def fake_search(query: str) -> list[WebResult]:
+        sent.append(query)
+        return [
+            WebResult(
+                "UGC notice",
+                "https://ugc.example/notice",
+                "UGC notified the 2026 regulations on 1 June 2026.",
+            ),
+            WebResult("Unrelated", "https://other.example", "Cricket scores today."),
+        ]
+
     db_client.app.state.chat_overrides = {
         "llm": llm,
         "embed_query": lambda q: fake_embed([q])[0],
         "rerank": overlap_rerank,
         "gate": Gate("threshold", 0.5, "top1", fitted_on="tests"),
+        "web_search": fake_search,
     }
     db_client.fake_llm = llm
+    db_client.web_queries = sent
     return db_client
 
 

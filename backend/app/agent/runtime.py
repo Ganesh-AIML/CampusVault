@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.agent.graph import ChatDeps, build_graph
+from app.agent.router import EmbeddingRouter
+from app.agent.web import searxng_search
 from app.core.config import Settings
 from app.ml import registry
 from app.retrieval.gate import Gate
@@ -32,13 +34,20 @@ class ChatRuntime:
     deps: ChatDeps
     graph: Any
     checkpointer: Any
+    store: Any
     pool: Any
 
     @classmethod
     async def create(
-        cls, settings: Settings, redis: Any, sessionmaker: Any, overrides: dict[str, Any]
+        cls,
+        settings: Settings,
+        redis: Any,
+        sessionmaker: Any,
+        http: Any,
+        overrides: dict[str, Any],
     ) -> ChatRuntime:
         from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+        from langgraph.store.postgres.aio import AsyncPostgresStore
         from psycopg.rows import dict_row
         from psycopg_pool import AsyncConnectionPool
 
@@ -61,8 +70,18 @@ class ChatRuntime:
             embed_query,
             rerank,
         )
-        deps = ChatDeps(
-            settings, llm, retriever, overrides.get("gate") or Gate.load(), redis, sessionmaker
+        if "embed_query" in overrides:
+            one = overrides["embed_query"]
+
+            def embed_texts(texts: list[str]) -> Any:
+                return [one(t) for t in texts]
+        else:
+
+            def embed_texts(texts: list[str]) -> Any:
+                return registry.embed(texts, settings.embedding_model, device)
+
+        web = overrides.get("web_search") or (
+            lambda q: searxng_search(http, settings.searxng_url, q)
         )
 
         pool = AsyncConnectionPool(
@@ -75,7 +94,20 @@ class ChatRuntime:
         await pool.open()
         checkpointer = AsyncPostgresSaver(pool)
         await checkpointer.setup()  # idempotent: creates/upgrades LangGraph's own tables
-        return cls(deps, build_graph(deps, checkpointer), checkpointer, pool)
+        store = AsyncPostgresStore(pool)  # long-term user preferences
+        await store.setup()
+        deps = ChatDeps(
+            settings,
+            llm,
+            retriever,
+            overrides.get("gate") or Gate.load(),
+            redis,
+            sessionmaker,
+            EmbeddingRouter(embed_texts),
+            store,
+            web,
+        )
+        return cls(deps, build_graph(deps, checkpointer), checkpointer, store, pool)
 
     async def close(self) -> None:
         await self.pool.close()
@@ -93,6 +125,7 @@ async def get_runtime(app: Any) -> ChatRuntime:
                     state.settings,
                     state.redis,
                     state.sessionmaker,
+                    state.http,
                     getattr(state, "chat_overrides", {}) or {},
                 )
     return state.chat

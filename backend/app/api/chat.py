@@ -11,10 +11,11 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import StreamingResponse
+from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
@@ -27,7 +28,15 @@ from app.db.models import Message, QueryLog, Thread
 
 router = APIRouter(tags=["chat"])
 log = get_logger("chat")
-LOG_ROUTE = {"question": "kb", "cache": "cache", "refused": "refused", "summarise": "summarise"}
+LOG_ROUTE = {
+    "question": "kb",
+    "cache": "cache",
+    "refused": "refused",
+    "summarise": "summarise",
+    "small_talk": "smalltalk",
+    "remember": "smalltalk",
+    "web": "web",
+}
 
 
 class ThreadIn(BaseModel):
@@ -107,15 +116,129 @@ def sse(event: str, data: Any) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
+class PermissionIn(BaseModel):
+    request_id: str = Field(min_length=1, max_length=100)
+    decision: Literal["always", "once", "deny"]
+
+
+def graph_config(thread_id: uuid.UUID, user: Any) -> dict[str, Any]:
+    return {
+        "configurable": {"thread_id": str(thread_id), "user_id": str(user.id), "role": user.role}
+    }
+
+
+async def pending_interrupt(runtime: Any, config: dict[str, Any]) -> Any | None:
+    snapshot = await runtime.graph.aget_state(config)
+    interrupts = getattr(snapshot, "interrupts", ()) or ()
+    return interrupts[0] if interrupts else None
+
+
+async def run_turn(
+    runtime: Any, sessions: Any, user: Any, thread_id: uuid.UUID, graph_input: Any
+) -> AsyncIterator[str]:
+    """Run (or resume) the graph for one turn and yield SSE events. Saves the assistant message
+    and a text-free query-log row when the turn completes; if the graph pauses for web-search
+    permission, yields permission_request and saves nothing yet."""
+    started = time.perf_counter()
+    config = graph_config(thread_id, user)
+    final: dict[str, Any] = {}
+    try:
+        async for mode, chunk in runtime.graph.astream(
+            graph_input, config, stream_mode=["custom", "values"]
+        ):
+            if mode == "values":
+                final = chunk
+                continue
+            kind = chunk.get("type")
+            if kind == "token":
+                yield sse("token", {"text": chunk["text"]})
+            elif kind == "route":
+                yield sse("route", {"route": chunk["route"]})
+            elif kind == "sources":
+                yield sse("sources", chunk["sources"])
+        pending = await pending_interrupt(runtime, config)
+    except Exception as exc:
+        log_event(
+            log, "chat_failed", level=40, thread_id=str(thread_id), error_type=type(exc).__name__
+        )
+        yield sse(
+            "error",
+            {"code": "internal_error", "message": "Something went wrong. Please try again."},
+        )
+        return
+
+    if pending is not None:
+        log_event(log, "web_permission_requested", thread_id=str(thread_id))
+        yield sse("permission_request", {"request_id": pending.id, "query": pending.value["query"]})
+        return
+
+    latency_ms = round((time.perf_counter() - started) * 1000)
+    route = final.get("route") or "question"
+    async with sessions() as s:
+        msg = Message(
+            thread_id=thread_id,
+            role="assistant",
+            content=final.get("answer", ""),
+            sources=final.get("sources", []),
+            route=route,
+            latency_ms=latency_ms,
+        )
+        s.add(msg)
+        gate = final.get("gate") or {}
+        s.add(
+            QueryLog(
+                user_id=user.id,
+                route=LOG_ROUTE.get(route, "kb"),
+                cache_hit=bool(final.get("cache_hit")),
+                answerable=gate.get("answerable"),
+                latency_ms=latency_ms,
+            )
+        )
+        t = await s.get(Thread, thread_id)
+        if t is not None:
+            t.updated_at = datetime.now(t.updated_at.tzinfo)
+        await s.commit()
+        message_id = str(msg.id)
+    log_event(
+        log,
+        "chat_answered",
+        thread_id=str(thread_id),
+        route=route,
+        cache_hit=bool(final.get("cache_hit")),
+        latency_ms=latency_ms,
+    )
+    yield sse(
+        "done",
+        {
+            "message_id": message_id,
+            "latency_ms": latency_ms,
+            "cache_hit": bool(final.get("cache_hit")),
+        },
+    )
+
+
+def thread_lock(request: Request, thread_id: uuid.UUID) -> asyncio.Lock:
+    locks: dict[uuid.UUID, asyncio.Lock] = request.app.state.thread_locks
+    lock = locks.setdefault(thread_id, asyncio.Lock())
+    if lock.locked():
+        raise ApiError(409, "thread_busy", "Wait for the current answer to finish")
+    return lock
+
+
+def stream(events: AsyncIterator[str]) -> StreamingResponse:
+    return StreamingResponse(
+        events,
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @router.post("/threads/{thread_id}/messages")
 async def post_message(
     user: FacultyUser, thread_id: uuid.UUID, body: MessageIn, db: DbSession, request: Request
 ) -> StreamingResponse:
     thread = await owned_thread(db, user.id, thread_id)
-    locks: dict[uuid.UUID, asyncio.Lock] = request.app.state.thread_locks
-    lock = locks.setdefault(thread_id, asyncio.Lock())
-    if lock.locked():
-        raise ApiError(409, "thread_busy", "Wait for the current answer to finish")
+    lock = thread_lock(request, thread_id)
     question = body.content.strip()
     db.add(Message(thread_id=thread.id, role="user", content=question, sources=[]))
     if thread.title == "New chat":
@@ -126,92 +249,33 @@ async def post_message(
 
     async def events() -> AsyncIterator[str]:
         async with lock:
-            started = time.perf_counter()
-            config = {
-                "configurable": {
-                    "thread_id": str(thread_id),
-                    "user_id": str(user.id),
-                    "role": user.role,
-                }
-            }
-            final: dict[str, Any] = {}
-            try:
-                async for mode, chunk in runtime.graph.astream(
-                    new_turn(question), config, stream_mode=["custom", "values"]
-                ):
-                    if mode == "values":
-                        final = chunk
-                        continue
-                    kind = chunk.get("type")
-                    if kind == "token":
-                        yield sse("token", {"text": chunk["text"]})
-                    elif kind == "route":
-                        yield sse("route", {"route": chunk["route"]})
-                    elif kind == "sources":
-                        yield sse("sources", chunk["sources"])
-            except Exception as exc:
-                log_event(
-                    log,
-                    "chat_failed",
-                    level=40,
-                    thread_id=str(thread_id),
-                    error_type=type(exc).__name__,
-                )
-                yield sse(
-                    "error",
-                    {
-                        "code": "internal_error",
-                        "message": "Something went wrong. Please try again.",
-                    },
-                )
-                return
+            # an unanswered permission request counts as "deny" once the user moves on
+            if await pending_interrupt(runtime, graph_config(thread_id, user)) is not None:
+                async for _ in run_turn(runtime, sessions, user, thread_id, Command(resume="deny")):
+                    pass
+            async for event in run_turn(runtime, sessions, user, thread_id, new_turn(question)):
+                yield event
 
-            latency_ms = round((time.perf_counter() - started) * 1000)
-            route = final.get("route") or "question"
-            async with sessions() as s:
-                msg = Message(
-                    thread_id=thread_id,
-                    role="assistant",
-                    content=final.get("answer", ""),
-                    sources=final.get("sources", []),
-                    route=route,
-                    latency_ms=latency_ms,
-                )
-                s.add(msg)
-                gate = final.get("gate") or {}
-                s.add(
-                    QueryLog(
-                        user_id=user.id,
-                        route=LOG_ROUTE.get(route, "kb"),
-                        cache_hit=bool(final.get("cache_hit")),
-                        answerable=gate.get("answerable"),
-                        latency_ms=latency_ms,
-                    )
-                )
-                t = await s.get(Thread, thread_id)
-                if t is not None:
-                    t.updated_at = datetime.now(t.updated_at.tzinfo)
-                await s.commit()
-                message_id = str(msg.id)
-            log_event(
-                log,
-                "chat_answered",
-                thread_id=str(thread_id),
-                route=route,
-                cache_hit=bool(final.get("cache_hit")),
-                latency_ms=latency_ms,
-            )
-            yield sse(
-                "done",
-                {
-                    "message_id": message_id,
-                    "latency_ms": latency_ms,
-                    "cache_hit": bool(final.get("cache_hit")),
-                },
-            )
+    return stream(events())
 
-    return StreamingResponse(
-        events(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+
+@router.post("/threads/{thread_id}/permission")
+async def post_permission(
+    user: FacultyUser, thread_id: uuid.UUID, body: PermissionIn, db: DbSession, request: Request
+) -> StreamingResponse:
+    await owned_thread(db, user.id, thread_id)
+    lock = thread_lock(request, thread_id)
+    runtime = await get_runtime(request.app)
+    pending = await pending_interrupt(runtime, graph_config(thread_id, user))
+    if pending is None or pending.id != body.request_id:
+        raise ApiError(409, "no_pending_request", "There is no permission request to answer")
+    sessions = request.app.state.sessionmaker
+
+    async def events() -> AsyncIterator[str]:
+        async with lock:
+            async for event in run_turn(
+                runtime, sessions, user, thread_id, Command(resume=body.decision)
+            ):
+                yield event
+
+    return stream(events())

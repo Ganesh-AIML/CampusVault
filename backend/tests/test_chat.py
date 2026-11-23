@@ -221,3 +221,11 @@ def test_validation(chat_client, corpus):
     assert (
         chat_client.post(f"/api/threads/{tid}/messages", json={"content": big}).status_code == 422
     )
+
+
+def test_years_missing_guard():
+    from app.agent.graph import years_missing
+
+    assert years_missing("latest UGC rules in 2026?", ["UGC Regulations, 2009"]) == ["2026"]
+    assert years_missing("fees for 2027", ["Fee Structure 2026-27"]) == []
+    assert years_missing("ISE-1 dates", ["24 to 29 August 2026"]) == []
