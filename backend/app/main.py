@@ -7,10 +7,11 @@ import httpx2
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
-from app.api import health
+from app.api import auth, health
 from app.core.config import Settings, get_settings
+from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
-from app.db.session import create_engine
+from app.db.session import create_engine, create_sessionmaker
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -21,6 +22,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         configure_logging(settings.log_level, settings.app_env)
         # Shared clients, created once per process. None of these connect until first use.
         app.state.engine = create_engine(settings)
+        app.state.sessionmaker = create_sessionmaker(app.state.engine)
         app.state.redis = Redis.from_url(settings.redis_url)
         app.state.http = httpx2.AsyncClient(timeout=10.0)
         try:
@@ -32,5 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="College RAG Assistant", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
+    install_error_handlers(app)
     app.include_router(health.router, prefix="/api")
+    app.include_router(auth.router, prefix="/api")
     return app
