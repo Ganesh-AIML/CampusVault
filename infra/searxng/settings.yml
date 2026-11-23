@@ -1,0 +1,19 @@
+# SearXNG config for the assistant. Only overrides; everything else uses SearXNG defaults.
+use_default_settings: true
+
+server:
+  # Real value comes from the SEARXNG_SECRET env var (see docker-compose.yml).
+  secret_key: "overridden-by-env"
+  # The limiter blocks bursts from one IP; our only client is the local API.
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 1
+  # json is required: the agent's web_search tool calls /search?format=json
+  formats:
+    - html
+    - json
+
+ui:
+  static_use_hash: true

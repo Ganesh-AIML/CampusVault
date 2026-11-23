@@ -1,0 +1,64 @@
+# Dev infrastructure. Ollama and the API run natively (GPU access); these run in Docker.
+# All ports bind to 127.0.0.1 so nothing is reachable from the network.
+#   docker compose up -d        start
+#   docker compose ps           status (all three should be "healthy")
+#   docker compose down         stop (data kept in named volumes)
+
+name: college-rag
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rag}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rag}
+      POSTGRES_DB: ${POSTGRES_DB:-rag}
+    ports:
+      # Host 5433, not 5432: a native PostgreSQL 17 service already uses 5432 on this laptop.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    # appendonly: queued ingestion jobs survive a restart
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  searxng:
+    # Pinned: SearXNG ships rolling builds; this is the version Phase 0 was verified with.
+    image: searxng/searxng:2026.11.21-c6ee3e9fd
+    environment:
+      # Overrides server.secret_key. Dev default only; set SEARXNG_SECRET in .env for real use.
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-dev-only-not-a-secret}
+      SEARXNG_BASE_URL: http://localhost:8080/
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./infra/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  pg_data:
+  redis_data:
