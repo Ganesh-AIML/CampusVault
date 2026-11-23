@@ -1,0 +1,2881 @@
+{
+  "date": "2026-11-23",
+  "pipeline": "dense",
+  "description": "structure-aware chunks + OCR, BGE-M3 dense only",
+  "config": {
+    "embedder": "BAAI/bge-m3",
+    "reranker": null,
+    "device": "cuda",
+    "retrieval": {
+      "dense": true,
+      "sparse": false,
+      "rerank": false,
+      "parent_expansion": false,
+      "per_source_k": 20,
+      "fused_k": 20,
+      "top_n": 10,
+      "rrf_k": 60
+    },
+    "chroma_database": "rag",
+    "golden": "eval\\datasets\\golden.jsonl"
+  },
+  "items_scored": 60,
+  "items_total": 80,
+  "retrieval_ms_p50": 46.0,
+  "retrieval_ms_p95": 82.0,
+  "isolation_leaks": 0,
+  "overall": {
+    "recall@5": 0.8222,
+    "precision@5": 0.2467,
+    "mrr@10": 0.8283,
+    "ndcg@10": 0.7968
+  },
+  "by_style": {
+    "exact_term": {
+      "n": 13,
+      "recall@5": 0.8974,
+      "precision@5": 0.2308,
+      "mrr@10": 0.9231,
+      "ndcg@10": 0.9058
+    },
+    "follow_up": {
+      "n": 8,
+      "recall@5": 0.5,
+      "precision@5": 0.125,
+      "mrr@10": 0.6042,
+      "ndcg@10": 0.5532
+    },
+    "multi_part": {
+      "n": 9,
+      "recall@5": 0.7593,
+      "precision@5": 0.3556,
+      "mrr@10": 0.9444,
+      "ndcg@10": 0.7435
+    },
+    "number_date": {
+      "n": 14,
+      "recall@5": 0.9286,
+      "precision@5": 0.2571,
+      "mrr@10": 0.8452,
+      "ndcg@10": 0.851
+    },
+    "paraphrase": {
+      "n": 16,
+      "recall@5": 0.8646,
+      "precision@5": 0.25,
+      "mrr@10": 0.7833,
+      "ndcg@10": 0.8127
+    }
+  },
+  "by_format": {
+    "docx": {
+      "n": 12,
+      "recall@5": 0.9167,
+      "precision@5": 0.2167,
+      "mrr@10": 0.75,
+      "ndcg@10": 0.7896
+    },
+    "pdf": {
+      "n": 43,
+      "recall@5": 0.7984,
+      "precision@5": 0.2558,
+      "mrr@10": 0.8535,
+      "ndcg@10": 0.8001
+    },
+    "scanned_pdf": {
+      "n": 5,
+      "recall@5": 0.8,
+      "precision@5": 0.24,
+      "mrr@10": 0.8,
+      "ndcg@10": 0.7856
+    }
+  },
+  "items": [
+    {
+      "id": "g-001",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "examination-rules-2026",
+          "page": 5,
+          "sections": [
+            "9.1"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 1,
+          "sections": [
+            "4.1"
+          ]
+        },
+        {
+          "doc": "examination-rules-2026",
+          "page": 5,
+          "sections": [
+            "9.2"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 3,
+          "sections": [
+            "7.2"
+          ]
+        },
+        {
+          "doc": "examination-rules-2026",
+          "page": 2,
+          "sections": [
+            "4.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-002",
+      "scores": {
+        "recall@5": 0.5,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.8262346571285599
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "examination-rules-2026",
+          "page": 4,
+          "sections": [
+            "8.3"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 2,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "examination-rules-2026",
+          "page": 4,
+          "sections": [
+            "8.2"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 2,
+          "sections": [
+            "4.3"
+          ]
+        },
+        {
+          "doc": "examination-rules-2026",
+          "page": 4,
+          "sections": [
+            "8.1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-003",
+      "scores": {
+        "recall@5": 0.6666666666666666,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.9279589734052406
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "scholarships-freeships-guide",
+          "page": 2,
+          "sections": [
+            "4"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "scholarships-freeships-guide",
+          "page": 3,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "1"
+          ]
+        },
+        {
+          "doc": "scholarships-freeships-guide",
+          "page": 4,
+          "sections": [
+            "8.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-004",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "syllabus-se-aiml-sem3",
+          "page": 5,
+          "sections": [
+            "6.3"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "3.5"
+          ]
+        },
+        {
+          "doc": "syllabus-se-aiml-sem3",
+          "page": 4,
+          "sections": [
+            "5.3"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "3.6"
+          ]
+        },
+        {
+          "doc": "syllabus-se-aiml-sem3",
+          "page": 2,
+          "sections": [
+            "2.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-005",
+      "scores": {
+        "recall@5": 0.5,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.8262346571285599
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "training-placement-policy",
+          "page": 2,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "11"
+          ]
+        },
+        {
+          "doc": "training-placement-policy",
+          "page": 3,
+          "sections": [
+            "8"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "6.2"
+          ]
+        },
+        {
+          "doc": "internship-policy",
+          "page": 2,
+          "sections": [
+            "7"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-006",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 0.2,
+        "ndcg@10": 0.38685280723454163
+      },
+      "first_hit_rank": 5,
+      "top5": [
+        {
+          "doc": "examination-rules-2026",
+          "page": 4,
+          "sections": [
+            "8.3"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": []
+        },
+        {
+          "doc": "academic-rules-2026",
+          "page": 5,
+          "sections": [
+            "8.1"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "2"
+          ]
+        },
+        {
+          "doc": "academic-rules-2026",
+          "page": 6,
+          "sections": [
+            "8.4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-007",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "grading-cgpa-policy",
+          "page": 3,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 2,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "grading-cgpa-policy",
+          "page": 1,
+          "sections": [
+            "2.1"
+          ]
+        },
+        {
+          "doc": "mehta-ut1-marks-se-aiml-ds",
+          "page": 2,
+          "sections": [
+            "3.1"
+          ]
+        },
+        {
+          "doc": "grading-cgpa-policy",
+          "page": 2,
+          "sections": [
+            "6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-008",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "holiday-list-2026",
+          "page": 1,
+          "sections": [
+            "2"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 3,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "academic-calendar-odd-2026",
+          "page": 2,
+          "sections": [
+            "4"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 2,
+          "sections": [
+            "4.1"
+          ]
+        },
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "3.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-009",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.9639404333166532
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "ese-circular-nov-dec-2026",
+          "page": 1,
+          "sections": [
+            "2"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "2"
+          ]
+        },
+        {
+          "doc": "examination-rules-2026",
+          "page": 3,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "iyer-fdp-attendance-report",
+          "page": 3,
+          "sections": [
+            "5.2"
+          ]
+        },
+        {
+          "doc": "examination-rules-2026",
+          "page": 3,
+          "sections": [
+            "6.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-010",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "internship-policy",
+          "page": 2,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "1.2"
+          ]
+        },
+        {
+          "doc": "internship-policy",
+          "page": 1,
+          "sections": [
+            "2.1"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "academic-rules-2026",
+          "page": 5,
+          "sections": [
+            "7"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-011",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "fee-structure-2026-27",
+          "page": 3,
+          "sections": [
+            "5.1"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 2,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "ese-circular-nov-dec-2026",
+          "page": 1,
+          "sections": [
+            "1.2"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "fee-structure-2026-27",
+          "page": 3,
+          "sections": [
+            "7.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-012",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "ese-circular-nov-dec-2026",
+          "page": 2,
+          "sections": [
+            "4"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": []
+        },
+        {
+          "doc": "syllabus-se-aiml-sem3",
+          "page": 2,
+          "sections": [
+            "3.2"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "1.1"
+          ]
+        },
+        {
+          "doc": "syllabus-se-aiml-sem3",
+          "page": 4,
+          "sections": [
+            "4.4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-013",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.9639404333166532
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "holiday-list-2026",
+          "page": 1,
+          "sections": [
+            "1"
+          ]
+        },
+        {
+          "doc": "iyer-fdp-attendance-report",
+          "page": 2,
+          "sections": [
+            "5.1"
+          ]
+        },
+        {
+          "doc": "academic-calendar-odd-2026",
+          "page": 2,
+          "sections": [
+            "4"
+          ]
+        },
+        {
+          "doc": "iyer-fdp-attendance-report",
+          "page": 1,
+          "sections": [
+            "1"
+          ]
+        },
+        {
+          "doc": "holiday-list-2026",
+          "page": 1,
+          "sections": []
+        }
+      ]
+    },
+    {
+      "id": "g-014",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "grading-cgpa-policy",
+          "page": 2,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "shah-be-project-groups",
+          "page": 2,
+          "sections": [
+            "3.2"
+          ]
+        },
+        {
+          "doc": "training-placement-policy",
+          "page": 1,
+          "sections": [
+            "3.1"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "academic-rules-2026",
+          "page": 2,
+          "sections": [
+            "2.4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-015",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.9327783893101107
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "fee-structure-2026-27",
+          "page": 2,
+          "sections": [
+            "3.1"
+          ]
+        },
+        {
+          "doc": "iyer-lab-budget-request",
+          "page": 3,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "hostel-rules",
+          "page": 1,
+          "sections": [
+            "2"
+          ]
+        },
+        {
+          "doc": "iyer-lab-budget-request",
+          "page": 1,
+          "sections": [
+            "1"
+          ]
+        },
+        {
+          "doc": "academic-calendar-odd-2026",
+          "page": 2,
+          "sections": [
+            "5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-016",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "academic-calendar-even-2027",
+          "page": 1,
+          "sections": [
+            "2"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "academic-calendar-odd-2026",
+          "page": 1,
+          "sections": [
+            "2"
+          ]
+        },
+        {
+          "doc": "mehta-ut1-marks-se-aiml-ds",
+          "page": 1,
+          "sections": [
+            "1.2"
+          ]
+        },
+        {
+          "doc": "course-file-guidelines",
+          "page": 3,
+          "sections": [
+            "4.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-017",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "training-placement-policy",
+          "page": 1,
+          "sections": [
+            "3.1"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "1"
+          ]
+        },
+        {
+          "doc": "academic-rules-2026",
+          "page": 2,
+          "sections": [
+            "2.5"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "10"
+          ]
+        },
+        {
+          "doc": "training-placement-policy",
+          "page": 2,
+          "sections": [
+            "4.1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-018",
+      "scores": {
+        "recall@5": 0.5,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.6131471927654584
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "examination-rules-2026",
+          "page": 2,
+          "sections": [
+            "2.5"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "academic-rules-2026",
+          "page": 3,
+          "sections": [
+            "4.1"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "3"
+          ]
+        },
+        {
+          "doc": "mentor-mentee-guidelines",
+          "page": 1,
+          "sections": [
+            "4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-019",
+      "scores": {
+        "recall@5": 0.6666666666666666,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.4635819942403664
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "syllabus-se-aiml-sem3",
+          "page": 1,
+          "sections": [
+            "1.1"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "1.3"
+          ]
+        },
+        {
+          "doc": "syllabus-se-aiml-sem3",
+          "page": 1,
+          "sections": [
+            "1.2"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "1.1"
+          ]
+        },
+        {
+          "doc": "syllabus-se-aiml-sem3",
+          "page": 1,
+          "sections": []
+        }
+      ]
+    },
+    {
+      "id": "g-020",
+      "scores": {
+        "recall@5": 0.6666666666666666,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.8902684239190904
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "examination-rules-2026",
+          "page": 3,
+          "sections": [
+            "7.2"
+          ]
+        },
+        {
+          "doc": "shah-be-project-groups",
+          "page": 3,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "academic-calendar-odd-2026",
+          "page": 1,
+          "sections": [
+            "2"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 2,
+          "sections": [
+            "4.4"
+          ]
+        },
+        {
+          "doc": "academic-calendar-even-2027",
+          "page": 1,
+          "sections": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-021",
+      "scores": {
+        "recall@5": 0.0,
+        "precision@5": 0.0,
+        "mrr@10": 0.0,
+        "ndcg@10": 0.0
+      },
+      "first_hit_rank": null,
+      "top5": [
+        {
+          "doc": "faculty-code-of-conduct",
+          "page": 1,
+          "sections": [
+            "2.2"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "5.1"
+          ]
+        },
+        {
+          "doc": "scholarships-freeships-guide",
+          "page": 4,
+          "sections": [
+            "8.3"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "10"
+          ]
+        },
+        {
+          "doc": "hostel-rules",
+          "page": 2,
+          "sections": [
+            "4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-022",
+      "scores": {
+        "recall@5": 0.5,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.8262346571285599
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "examination-rules-2026",
+          "page": 5,
+          "sections": [
+            "10"
+          ]
+        },
+        {
+          "doc": "iyer-lab-budget-request",
+          "page": 2,
+          "sections": [
+            "4"
+          ]
+        },
+        {
+          "doc": "examination-rules-2026",
+          "page": 2,
+          "sections": [
+            "4.3"
+          ]
+        },
+        {
+          "doc": "iyer-lab-budget-request",
+          "page": 4,
+          "sections": [
+            "9"
+          ]
+        },
+        {
+          "doc": "fee-structure-2026-27",
+          "page": 1,
+          "sections": [
+            "2.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-023",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "academic-rules-2026",
+          "page": 2,
+          "sections": [
+            "2.5"
+          ]
+        },
+        {
+          "doc": "mehta-ut1-marks-se-aiml-ds",
+          "page": 3,
+          "sections": [
+            "4.1"
+          ]
+        },
+        {
+          "doc": "grading-cgpa-policy",
+          "page": 2,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "grading-cgpa-policy",
+          "page": 2,
+          "sections": [
+            "3.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-024",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "2.1"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 2,
+          "sections": [
+            "4.3"
+          ]
+        },
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "7.2"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 1,
+          "sections": []
+        },
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "1.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-025",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.9327783893101107
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "purchase-procurement-procedure",
+          "page": 1,
+          "sections": [
+            "1.3"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "purchase-procurement-procedure",
+          "page": 2,
+          "sections": [
+            "4.1"
+          ]
+        },
+        {
+          "doc": "shah-be-project-groups",
+          "page": 3,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "purchase-procurement-procedure",
+          "page": 1,
+          "sections": [
+            "1.1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-026",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "course-file-guidelines",
+          "page": 1,
+          "sections": [
+            "2.2"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "4.5"
+          ]
+        },
+        {
+          "doc": "course-file-guidelines",
+          "page": 2,
+          "sections": [
+            "3.6"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "course-file-guidelines",
+          "page": 2,
+          "sections": [
+            "2.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-027",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "2.7"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 1,
+          "sections": [
+            "2"
+          ]
+        },
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "7.3"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 3,
+          "sections": [
+            "5.1"
+          ]
+        },
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "2.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-028",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "laboratory-safety-sop",
+          "page": 1,
+          "sections": [
+            "3.2"
+          ]
+        },
+        {
+          "doc": "iyer-lab-budget-request",
+          "page": 2,
+          "sections": [
+            "3.3"
+          ]
+        },
+        {
+          "doc": "laboratory-safety-sop",
+          "page": 2,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "iyer-lab-budget-request",
+          "page": 3,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "laboratory-safety-sop",
+          "page": 1,
+          "sections": []
+        }
+      ]
+    },
+    {
+      "id": "g-029",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "faculty-performance-appraisal",
+          "page": 2,
+          "sections": [
+            "3"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 3,
+          "sections": [
+            "6.2"
+          ]
+        },
+        {
+          "doc": "faculty-performance-appraisal",
+          "page": 1,
+          "sections": []
+        },
+        {
+          "doc": "mehta-ut1-marks-se-aiml-ds",
+          "page": 3,
+          "sections": [
+            "4.1"
+          ]
+        },
+        {
+          "doc": "faculty-performance-appraisal",
+          "page": 3,
+          "sections": [
+            "5.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-030",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "faculty-code-of-conduct",
+          "page": 1,
+          "sections": [
+            "3.1"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "6.2"
+          ]
+        },
+        {
+          "doc": "internship-policy",
+          "page": 2,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "faculty-code-of-conduct",
+          "page": 2,
+          "sections": [
+            "3.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-031",
+      "scores": {
+        "recall@5": 0.6666666666666666,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.8962585221980417
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "it-email-acceptable-use",
+          "page": 2,
+          "sections": [
+            "6.3"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "it-email-acceptable-use",
+          "page": 2,
+          "sections": [
+            "6.1"
+          ]
+        },
+        {
+          "doc": "mehta-ut1-marks-se-aiml-ds",
+          "page": 3,
+          "sections": [
+            "3.3"
+          ]
+        },
+        {
+          "doc": "it-email-acceptable-use",
+          "page": 2,
+          "sections": [
+            "6.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-032",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "mentor-mentee-guidelines",
+          "page": 2,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "mentor-mentee-guidelines",
+          "page": 1,
+          "sections": [
+            "1.1"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "4.6"
+          ]
+        },
+        {
+          "doc": "mentor-mentee-guidelines",
+          "page": 1,
+          "sections": [
+            "4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-033",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "2.1"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 2,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "1.2"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 1,
+          "sections": [
+            "3"
+          ]
+        },
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-034",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.9639404333166532
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "laboratory-safety-sop",
+          "page": 2,
+          "sections": [
+            "4.1"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 4,
+          "sections": [
+            "9"
+          ]
+        },
+        {
+          "doc": "laboratory-safety-sop",
+          "page": 2,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 3,
+          "sections": [
+            "8"
+          ]
+        },
+        {
+          "doc": "laboratory-safety-sop",
+          "page": 2,
+          "sections": [
+            "5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-035",
+      "scores": {
+        "recall@5": 0.5,
+        "precision@5": 0.2,
+        "mrr@10": 0.3333333333333333,
+        "ndcg@10": 0.5049211793563422
+      },
+      "first_hit_rank": 3,
+      "top5": [
+        {
+          "doc": "student-grievance-redressal",
+          "page": 2,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "4.3"
+          ]
+        },
+        {
+          "doc": "anti-ragging-policy",
+          "page": 3,
+          "sections": [
+            "7.3"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "anti-ragging-policy",
+          "page": 2,
+          "sections": [
+            "6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-036",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "7.1"
+          ]
+        },
+        {
+          "doc": "iyer-fdp-attendance-report",
+          "page": 5,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "iyer-fdp-attendance-report",
+          "page": 6,
+          "sections": [
+            "8.2"
+          ]
+        },
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-037",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.4,
+        "mrr@10": 0.3333333333333333,
+        "ndcg@10": 0.5196610607458307
+      },
+      "first_hit_rank": 3,
+      "top5": [
+        {
+          "doc": "research-seed-grant-policy",
+          "page": 1,
+          "sections": []
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": []
+        },
+        {
+          "doc": "research-seed-grant-policy",
+          "page": 2,
+          "sections": [
+            "4"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 2,
+          "sections": [
+            "5.3"
+          ]
+        },
+        {
+          "doc": "research-seed-grant-policy",
+          "page": 3,
+          "sections": [
+            "6.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-038",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.9327783893101107
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "faculty-performance-appraisal",
+          "page": 1,
+          "sections": [
+            "1.1"
+          ]
+        },
+        {
+          "doc": "shah-be-project-groups",
+          "page": 3,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "faculty-performance-appraisal",
+          "page": 1,
+          "sections": [
+            "1.2"
+          ]
+        },
+        {
+          "doc": "shah-be-project-groups",
+          "page": 3,
+          "sections": [
+            "4.1"
+          ]
+        },
+        {
+          "doc": "faculty-performance-appraisal",
+          "page": 1,
+          "sections": [
+            "1.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-039",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "library-rules",
+          "page": 1,
+          "sections": [
+            "3"
+          ]
+        },
+        {
+          "doc": "iyer-fdp-attendance-report",
+          "page": 5,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "library-rules",
+          "page": 1,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "4.3"
+          ]
+        },
+        {
+          "doc": "library-rules",
+          "page": 2,
+          "sections": [
+            "7"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-040",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "3.2"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "1.2"
+          ]
+        },
+        {
+          "doc": "academic-calendar-even-2027",
+          "page": 1,
+          "sections": [
+            "1"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 3,
+          "sections": [
+            "8"
+          ]
+        },
+        {
+          "doc": "course-file-guidelines",
+          "page": 2,
+          "sections": [
+            "4.1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-041",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.9197207891481876
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "2.4"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 1,
+          "sections": [
+            "2"
+          ]
+        },
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 2,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "academic-rules-2026",
+          "page": 3,
+          "sections": [
+            "4.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-042",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.8503449055347546
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "1.1"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 2,
+          "sections": [
+            "5.3"
+          ]
+        },
+        {
+          "doc": "research-seed-grant-policy",
+          "page": 1,
+          "sections": [
+            "3.1"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 2,
+          "sections": [
+            "5.1"
+          ]
+        },
+        {
+          "doc": "research-seed-grant-policy",
+          "page": 2,
+          "sections": [
+            "3.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-043",
+      "scores": {
+        "recall@5": 0.6666666666666666,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.8344475896326595
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "student-grievance-redressal",
+          "page": 2,
+          "sections": [
+            "4"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "student-grievance-redressal",
+          "page": 1,
+          "sections": [
+            "3"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "student-grievance-redressal",
+          "page": 1,
+          "sections": []
+        }
+      ]
+    },
+    {
+      "id": "g-044",
+      "scores": {
+        "recall@5": 0.5,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.27541155237618664
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "hostel-rules",
+          "page": 3,
+          "sections": [
+            "10"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 3,
+          "sections": [
+            "7.3"
+          ]
+        },
+        {
+          "doc": "fee-structure-2026-27",
+          "page": 2,
+          "sections": [
+            "3.2"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 4,
+          "sections": [
+            "10"
+          ]
+        },
+        {
+          "doc": "hostel-rules",
+          "page": 2,
+          "sections": [
+            "6.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-045",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "purchase-procurement-procedure",
+          "page": 1,
+          "sections": [
+            "2.2"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "hostel-rules",
+          "page": 2,
+          "sections": [
+            "6.2"
+          ]
+        },
+        {
+          "doc": "iyer-lab-budget-request",
+          "page": 3,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "faculty-code-of-conduct",
+          "page": 3,
+          "sections": [
+            "10.1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-046",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.6309297535714574
+      },
+      "first_hit_rank": 2,
+      "top5": [
+        {
+          "doc": "ese-circular-nov-dec-2026",
+          "page": 2,
+          "sections": [
+            "4"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "4.1"
+          ]
+        },
+        {
+          "doc": "syllabus-se-aiml-sem3",
+          "page": 3,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "syllabus-se-aiml-sem3",
+          "page": 3,
+          "sections": [
+            "4.1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-047",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.6309297535714574
+      },
+      "first_hit_rank": 2,
+      "top5": [
+        {
+          "doc": "course-file-guidelines",
+          "page": 2,
+          "sections": [
+            "2.3"
+          ]
+        },
+        {
+          "doc": "mehta-ut1-marks-se-aiml-ds",
+          "page": 1,
+          "sections": [
+            "1.3"
+          ]
+        },
+        {
+          "doc": "course-file-guidelines",
+          "page": 1,
+          "sections": [
+            "2.2"
+          ]
+        },
+        {
+          "doc": "mehta-ut1-marks-se-aiml-ds",
+          "page": 3,
+          "sections": [
+            "3.3"
+          ]
+        },
+        {
+          "doc": "faculty-code-of-conduct",
+          "page": 3,
+          "sections": [
+            "8.1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-048",
+      "scores": {
+        "recall@5": 0.5,
+        "precision@5": 0.2,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.6193996029832952
+      },
+      "first_hit_rank": 2,
+      "top5": [
+        {
+          "doc": "academic-calendar-even-2027",
+          "page": 1,
+          "sections": [
+            "1"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "1.2"
+          ]
+        },
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "1.2"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": []
+        },
+        {
+          "doc": "academic-calendar-odd-2026",
+          "page": 1,
+          "sections": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-049",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.7967075809905066
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "examination-rules-2026",
+          "page": 4,
+          "sections": [
+            "7.3"
+          ]
+        },
+        {
+          "doc": "mehta-ut1-marks-se-aiml-ds",
+          "page": 3,
+          "sections": [
+            "4.4"
+          ]
+        },
+        {
+          "doc": "examination-rules-2026",
+          "page": 3,
+          "sections": [
+            "7.2"
+          ]
+        },
+        {
+          "doc": "mehta-ut1-marks-se-aiml-ds",
+          "page": 3,
+          "sections": [
+            "4.2"
+          ]
+        },
+        {
+          "doc": "examination-rules-2026",
+          "page": 3,
+          "sections": [
+            "7.1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-050",
+      "scores": {
+        "recall@5": 0.0,
+        "precision@5": 0.0,
+        "mrr@10": 0.16666666666666666,
+        "ndcg@10": 0.33693895202966195
+      },
+      "first_hit_rank": 6,
+      "top5": [
+        {
+          "doc": "hostel-rules",
+          "page": 2,
+          "sections": [
+            "6.2"
+          ]
+        },
+        {
+          "doc": "mehta-exam-cell-minutes",
+          "page": 3,
+          "sections": [
+            "7.2"
+          ]
+        },
+        {
+          "doc": "training-placement-policy",
+          "page": 2,
+          "sections": [
+            "6.1"
+          ]
+        },
+        {
+          "doc": "mehta-lesson-plan-ds",
+          "page": null,
+          "sections": [
+            "1.3"
+          ]
+        },
+        {
+          "doc": "scholarships-freeships-guide",
+          "page": 2,
+          "sections": [
+            "3.1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-051",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.4,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.7967075809905066
+      },
+      "first_hit_rank": 1,
+      "top5": [
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "2.1"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 3,
+          "sections": [
+            "5.1"
+          ]
+        },
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "7.2"
+          ]
+        },
+        {
+          "doc": "shah-leave-record-2026",
+          "page": 3,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "faculty-leave-policy",
+          "page": null,
+          "sections": [
+            "7.4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-052",
+      "scores": {
+        "recall@5": 0.5,
+        "precision@5": 0.2,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.4126007205321268
+      },
+      "first_hit_rank": 2,
+      "top5": [
+        {
+          "doc": "research-seed-grant-policy",
+          "page": 1,
+          "sections": [
+            "2"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "research-seed-grant-policy",
+          "page": 1,
+          "sections": []
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": []
+        },
+        {
+          "doc": "research-seed-grant-policy",
+          "page": 2,
+          "sections": [
+            "4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-053",
+      "scores": {
+        "recall@5": 0.5,
+        "precision@5": 0.2,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.52129602861432
+      },
+      "first_hit_rank": 2,
+      "top5": [
+        {
+          "doc": "syllabus-se-aiml-sem3",
+          "page": 6,
+          "sections": [
+            "8"
+          ]
+        },
+        {
+          "doc": "shah-be-project-groups",
+          "page": 3,
+          "sections": [
+            "4.3"
+          ]
+        },
+        {
+          "doc": "faculty-performance-appraisal",
+          "page": 1,
+          "sections": [
+            "1.1"
+          ]
+        },
+        {
+          "doc": "shah-be-project-groups",
+          "page": 1,
+          "sections": []
+        },
+        {
+          "doc": "course-file-guidelines",
+          "page": 3,
+          "sections": [
+            "5.1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-054",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.6309297535714574
+      },
+      "first_hit_rank": 2,
+      "top5": [
+        {
+          "doc": "faculty-code-of-conduct",
+          "page": 3,
+          "sections": [
+            "9"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "6.2"
+          ]
+        },
+        {
+          "doc": "student-grievance-redressal",
+          "page": 2,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "6.1"
+          ]
+        },
+        {
+          "doc": "mentor-mentee-guidelines",
+          "page": 2,
+          "sections": [
+            "7"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-055",
+      "scores": {
+        "recall@5": 0.0,
+        "precision@5": 0.0,
+        "mrr@10": 0.16666666666666666,
+        "ndcg@10": 0.3562071871080222
+      },
+      "first_hit_rank": 6,
+      "top5": [
+        {
+          "doc": "hostel-rules",
+          "page": 4,
+          "sections": [
+            "11.3"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": []
+        },
+        {
+          "doc": "fee-structure-2026-27",
+          "page": 3,
+          "sections": [
+            "5.1"
+          ]
+        },
+        {
+          "doc": "shah-research-proposal-draft",
+          "page": null,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-056",
+      "scores": {
+        "recall@5": 0.3333333333333333,
+        "precision@5": 0.2,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.5264778120952306
+      },
+      "first_hit_rank": 2,
+      "top5": [
+        {
+          "doc": "research-seed-grant-policy",
+          "page": 1,
+          "sections": [
+            "3.1"
+          ]
+        },
+        {
+          "doc": "iyer-lab-budget-request",
+          "page": 1,
+          "sections": [
+            "1"
+          ]
+        },
+        {
+          "doc": "purchase-procurement-procedure",
+          "page": 1,
+          "sections": [
+            "1.1"
+          ]
+        },
+        {
+          "doc": "iyer-lab-budget-request",
+          "page": 1,
+          "sections": []
+        },
+        {
+          "doc": "examination-rules-2026",
+          "page": 2,
+          "sections": [
+            "4.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-057",
+      "scores": {
+        "recall@5": 0.5,
+        "precision@5": 0.2,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.52129602861432
+      },
+      "first_hit_rank": 2,
+      "top5": [
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "4.1"
+          ]
+        },
+        {
+          "doc": "iyer-fdp-attendance-report",
+          "page": 5,
+          "sections": [
+            "6"
+          ]
+        },
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "4.4"
+          ]
+        },
+        {
+          "doc": "iyer-fdp-attendance-report",
+          "page": 1,
+          "sections": []
+        },
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "4.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-058",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.6309297535714574
+      },
+      "first_hit_rank": 2,
+      "top5": [
+        {
+          "doc": "faculty-performance-appraisal",
+          "page": 2,
+          "sections": [
+            "2.4"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "4.6"
+          ]
+        },
+        {
+          "doc": "scholarships-freeships-guide",
+          "page": 3,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "research-seed-grant-policy",
+          "page": 3,
+          "sections": [
+            "6.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-059",
+      "scores": {
+        "recall@5": 0.6666666666666666,
+        "precision@5": 0.4,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.5156775835094258
+      },
+      "first_hit_rank": 2,
+      "top5": [
+        {
+          "doc": "fee-structure-2026-27",
+          "page": 1,
+          "sections": [
+            "2.1"
+          ]
+        },
+        {
+          "doc": "iyer-fdp-attendance-report",
+          "page": 6,
+          "sections": [
+            "8.2"
+          ]
+        },
+        {
+          "doc": "grading-cgpa-policy",
+          "page": 2,
+          "sections": [
+            "4.1"
+          ]
+        },
+        {
+          "doc": "iyer-fdp-attendance-report",
+          "page": 6,
+          "sections": [
+            "8.1"
+          ]
+        },
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "4.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g-060",
+      "scores": {
+        "recall@5": 1.0,
+        "precision@5": 0.2,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.6309297535714574
+      },
+      "first_hit_rank": 2,
+      "top5": [
+        {
+          "doc": "conference-fdp-travel-reimbursement",
+          "page": null,
+          "sections": [
+            "5"
+          ]
+        },
+        {
+          "doc": "iyer-naac-criterion2-notes",
+          "page": null,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "purchase-procurement-procedure",
+          "page": 1,
+          "sections": [
+            "2.2"
+          ]
+        },
+        {
+          "doc": "iyer-lab-budget-request",
+          "page": 3,
+          "sections": [
+            "7"
+          ]
+        },
+        {
+          "doc": "training-placement-policy",
+          "page": 2,
+          "sections": [
+            "5"
+          ]
+        }
+      ]
+    }
+  ]
+}

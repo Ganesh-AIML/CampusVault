@@ -6,17 +6,23 @@ answerable items with labelled sections are scored; isolation probes are checked
 
 Pipelines:
   baseline  v1-like: per-page fixed 500-character chunks (no overlap, cuts words), BGE-M3 dense
-            cosine similarity. No OCR, no BM25, no reranker.
+            cosine similarity, in memory. No OCR, no BM25, no reranker.
+  dense, hybrid, rerank, full
+            The live retriever (app/retrieval/retriever.py) over the ingested dev stack
+            (scripts.ingest_sample), with stages switched on one by one for the ablation.
 
-Usage, from backend/ (corpus rendered, golden set built):
+Usage, from backend/ (corpus rendered and ingested, golden set built, docker compose up):
     uv run python -m eval.run_retrieval --pipeline baseline
-Writes eval/reports/retrieval_<pipeline>_<UTC timestamp>.json and prints a Markdown row.
+    uv run python -m eval.run_retrieval --pipeline dense hybrid rerank full
+Writes eval/reports/retrieval_<pipeline>_<UTC timestamp>.json and prints Markdown rows.
 """
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
+import re
 import statistics
 import time
 from collections import defaultdict
@@ -26,7 +32,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from eval.corpus_text import DocText, load_doc_texts
+from eval.corpus_text import CORPUS_OUT, DocText, load_doc_texts
 from eval.metrics import Target, hits_for_chunk, mean_scores, score_ranking
 
 EVAL_DIR = Path(__file__).resolve().parent
@@ -114,45 +120,74 @@ def allowed_docs(docs: list[DocText], user: str) -> set[str]:
     return {d.id for d in docs if d.scope == "global" or d.owner == user}
 
 
-def evaluate(pipeline: Pipeline, args: argparse.Namespace) -> dict[str, Any]:
-    docs = load_doc_texts()
-    by_id = {d.id: d for d in docs}
-    golden = load_golden()
-    t0 = time.perf_counter()
-    chunks, index = pipeline.build(docs, args)
-    build_s = round(time.perf_counter() - t0, 1)
+@dataclass(frozen=True)
+class Ranked:
+    doc: str  # corpus document id
+    sections: tuple[str, ...]
+    page: int | None
 
+
+def score_items(
+    golden: list[dict[str, Any]],
+    doc_format: dict[str, str],
+    doc_owner: dict[str, str | None],
+    search: Callable[[dict[str, Any]], list[Ranked]],
+) -> dict[str, Any]:
     rows, details, latencies = [], [], []
     by_style: dict[str, list[dict[str, float]]] = defaultdict(list)
     by_format: dict[str, list[dict[str, float]]] = defaultdict(list)
     leaks = 0
     for item in golden:
-        allowed = allowed_docs(docs, item["user"])
         t = time.perf_counter()
-        ranked = index.search(item["question"], allowed, args.top_k)
+        ranked = search(item)
         latencies.append((time.perf_counter() - t) * 1000)
-        leaks += sum(1 for i in ranked if chunks[i].doc not in allowed)
+        leaks += sum(1 for r in ranked if doc_owner.get(r.doc) not in (None, item["user"]))
         if not item["answerable"] or not item["relevant"]:
             continue
         targets = [Target(r["doc"], r["section"], r["grade"]) for r in item["relevant"]]
-        ranked_hits = [hits_for_chunk(chunks[i].doc, chunks[i].sections, targets) for i in ranked]
+        ranked_hits = [hits_for_chunk(r.doc, r.sections, targets) for r in ranked]
         s = score_ranking(ranked_hits, targets, k=5, k_rank=10)
         rows.append(s)
         by_style[item.get("style", "?")].append(s)
         main_doc = next(r["doc"] for r in item["relevant"] if r["grade"] == 2)
-        by_format[by_id[main_doc].format].append(s)
+        by_format[doc_format[main_doc]].append(s)
         details.append(
             {
                 "id": item["id"],
                 "scores": s,
                 "first_hit_rank": next((n for n, h in enumerate(ranked_hits, 1) if h), None),
                 "top5": [
-                    {"doc": chunks[i].doc, "page": chunks[i].page, "sections": chunks[i].sections}
-                    for i in ranked[:5]
+                    {"doc": r.doc, "page": r.page, "sections": list(r.sections)} for r in ranked[:5]
                 ],
             }
         )
+    return {
+        "items_scored": len(rows),
+        "items_total": len(golden),
+        "retrieval_ms_p50": round(statistics.median(latencies), 1),
+        "retrieval_ms_p95": round(statistics.quantiles(latencies, n=20)[18], 1),
+        "isolation_leaks": leaks,
+        "overall": mean_scores(rows),
+        "by_style": {k: {"n": len(v), **mean_scores(v)} for k, v in sorted(by_style.items())},
+        "by_format": {k: {"n": len(v), **mean_scores(v)} for k, v in sorted(by_format.items())},
+        "items": details,
+    }
 
+
+def evaluate(pipeline: Pipeline, args: argparse.Namespace) -> dict[str, Any]:
+    docs = load_doc_texts()
+    golden = load_golden()
+    t0 = time.perf_counter()
+    chunks, index = pipeline.build(docs, args)
+    build_s = round(time.perf_counter() - t0, 1)
+
+    def search(item: dict[str, Any]) -> list[Ranked]:
+        ranked = index.search(item["question"], allowed_docs(docs, item["user"]), args.top_k)
+        return [Ranked(chunks[i].doc, chunks[i].sections, chunks[i].page) for i in ranked]
+
+    scores = score_items(
+        golden, {d.id: d.format for d in docs}, {d.id: d.owner for d in docs}, search
+    )
     return {
         "date": datetime.now(UTC).strftime("%Y-%m-%d"),
         "pipeline": pipeline.name,
@@ -168,17 +203,141 @@ def evaluate(pipeline: Pipeline, args: argparse.Namespace) -> dict[str, Any]:
             "chunks": len(chunks),
             "docs_without_text": [d.id for d in docs if len(d.text) < 50],
         },
-        "items_scored": len(rows),
-        "items_total": len(golden),
         "index_build_s": build_s,
-        "retrieval_ms_p50": round(statistics.median(latencies), 1),
-        "retrieval_ms_p95": round(statistics.quantiles(latencies, n=20)[18], 1),
-        "isolation_leaks": leaks,
-        "overall": mean_scores(rows),
-        "by_style": {k: {"n": len(v), **mean_scores(v)} for k, v in sorted(by_style.items())},
-        "by_format": {k: {"n": len(v), **mean_scores(v)} for k, v in sorted(by_format.items())},
-        "items": details,
+        **scores,
     }
+
+
+# ---- live pipelines: the real retriever over the ingested dev stack ------------------------
+
+SECTION_NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\.?\s")
+LIVE_NAMES = ["dense", "hybrid", "rerank", "full", "dense_rerank", "full_pool40"]
+
+
+def live_configs() -> dict[str, tuple[str, Any]]:
+    from app.retrieval.retriever import RetrievalConfig  # lazy: baseline needs no app imports
+
+    return {
+        "dense": (
+            "structure-aware chunks + OCR, BGE-M3 dense only",
+            RetrievalConfig(sparse=False, rerank=False, parent_expansion=False, top_n=10),
+        ),
+        "hybrid": (
+            "+ BM25 (bm25s), RRF k=60",
+            RetrievalConfig(rerank=False, parent_expansion=False, top_n=10),
+        ),
+        "rerank": (
+            "+ bge-reranker-v2-m3 over the fused top 20",
+            RetrievalConfig(parent_expansion=False, top_n=10),
+        ),
+        "full": (
+            "+ parent expansion (best chunk per section)",
+            RetrievalConfig(top_n=10),
+        ),
+        # variants for choosing the design (ADR)
+        "dense_rerank": (
+            "dense only + rerank + parent expansion (no BM25)",
+            RetrievalConfig(sparse=False, top_n=10),
+        ),
+        "full_pool40": (
+            "full, reranking the fused top 40 instead of 20",
+            RetrievalConfig(top_n=10, fused_k=40),
+        ),
+    }
+
+
+def section_of(heading_path: str) -> tuple[str, ...]:
+    last = heading_path.rsplit(" > ", 1)[-1] if heading_path else ""
+    m = SECTION_NUMBER.match(last)
+    return (m.group(1),) if m else ()
+
+
+def evaluate_live(names: list[str], args: argparse.Namespace) -> list[dict[str, Any]]:
+    import asyncio
+
+    return asyncio.run(_evaluate_live(names, args))
+
+
+async def _evaluate_live(names: list[str], args: argparse.Namespace) -> list[dict[str, Any]]:
+    from sqlalchemy import select
+
+    from app.api.deps import AuthUser
+    from app.core.config import get_settings
+    from app.db.models import Document, User
+    from app.db.session import create_engine, create_sessionmaker
+    from app.ml import registry
+    from app.retrieval.retriever import Bm25Cache, Retriever
+    from app.retrieval.stores.chroma_store import ChromaStore
+    from scripts.seed_users import SEED_USERS
+
+    settings = get_settings()
+    device = registry.resolve_device(args.device)
+    manifest = json.loads((CORPUS_OUT / "manifest.json").read_text(encoding="utf-8"))
+    doc_format = {e["id"]: e["format"] for e in manifest}
+    doc_owner = {e["id"]: e["owner"] for e in manifest}
+    golden = load_golden()
+
+    engine = create_engine(settings)
+    sessions = create_sessionmaker(engine)
+    retriever = Retriever(
+        ChromaStore(settings.chroma_url, settings.chroma_database),
+        Bm25Cache(settings.bm25_dir),
+        lambda q: registry.embed([q], args.embedder, device)[0],
+        lambda q, texts: registry.rerank_scores(q, texts, args.reranker, device),
+    )
+    reports = []
+    try:
+        async with sessions() as db:
+            users = {}
+            for su in SEED_USERS:
+                u = await db.scalar(select(User).where(User.email == su.email))
+                if u is None:
+                    raise SystemExit("Seed users missing: run scripts.ingest_sample first")
+                users[su.corpus_owner or "admin"] = AuthUser(u.id, u.email, u.name, u.role)
+            stems = {
+                r.id: Path(r.filename).stem
+                for r in await db.execute(select(Document.id, Document.filename))
+            }
+            # warm up the models so the first item's latency is not the model load time
+            await retriever.retrieve(db, users["faculty_mehta"], "warm up")
+            for name in names:
+                description, cfg = live_configs()[name]
+                results: dict[str, list[Ranked]] = {}
+                timings: list[float] = []
+                for item in golden:
+                    t = time.perf_counter()
+                    passages = await retriever.retrieve(
+                        db, users[item["user"]], item["question"], cfg
+                    )
+                    timings.append((time.perf_counter() - t) * 1000)
+                    results[item["id"]] = [
+                        Ranked(stems.get(p.document_id, "?"), section_of(p.heading), p.page)
+                        for p in passages
+                    ]
+                scores = score_items(
+                    golden, doc_format, doc_owner, lambda it, r=results: r[it["id"]]
+                )
+                scores["retrieval_ms_p50"] = round(statistics.median(timings), 1)
+                scores["retrieval_ms_p95"] = round(statistics.quantiles(timings, n=20)[18], 1)
+                reports.append(
+                    {
+                        "date": datetime.now(UTC).strftime("%Y-%m-%d"),
+                        "pipeline": name,
+                        "description": description,
+                        "config": {
+                            "embedder": args.embedder,
+                            "reranker": args.reranker if cfg.rerank else None,
+                            "device": device,
+                            "retrieval": dataclasses.asdict(cfg),
+                            "chroma_database": settings.chroma_database,
+                            "golden": str(GOLDEN.relative_to(EVAL_DIR.parent)),
+                        },
+                        **scores,
+                    }
+                )
+    finally:
+        await engine.dispose()
+    return reports
 
 
 def markdown_row(r: dict[str, Any]) -> str:
@@ -199,29 +358,40 @@ def main() -> int:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    p.add_argument("--pipeline", choices=sorted(PIPELINES), default="baseline")
+    p.add_argument(
+        "--pipeline", nargs="+", choices=[*sorted(PIPELINES), *LIVE_NAMES], default=["baseline"]
+    )
     p.add_argument("--embedder", default="BAAI/bge-m3")
+    p.add_argument("--reranker", default="BAAI/bge-reranker-v2-m3")
     p.add_argument("--device", default="cuda")
     p.add_argument("--top-k", type=int, default=10)
     args = p.parse_args()
 
-    report = evaluate(PIPELINES[args.pipeline], args)
+    reports = [evaluate(PIPELINES[n], args) for n in args.pipeline if n in PIPELINES]
+    live = [n for n in args.pipeline if n in LIVE_NAMES]
+    if live:
+        reports += evaluate_live(live, args)
+
     REPORTS.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    out = REPORTS / f"retrieval_{args.pipeline}_{stamp}.json"
-    out.write_text(json.dumps(report, indent=2), encoding="utf-8")
-
-    print(f"scored {report['items_scored']} of {report['items_total']} items")
-    print(f"chunks {report['corpus']['chunks']}, no text: {report['corpus']['docs_without_text']}")
-    print(f"isolation leaks: {report['isolation_leaks']}")
-    for group in ("by_style", "by_format"):
-        for k, v in report[group].items():
-            print(
-                f"  {group[3:]:6} {k:12} n={v['n']:3} recall@5={v['recall@5']:.3f} "
-                f"mrr@10={v['mrr@10']:.3f}"
-            )
-    print(markdown_row(report))
-    print(f"report: {out}")
+    rows = []
+    for report in reports:
+        out = REPORTS / f"retrieval_{report['pipeline']}_{stamp}.json"
+        out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print(
+            f"\n== {report['pipeline']}: scored {report['items_scored']} of "
+            f"{report['items_total']}, isolation leaks {report['isolation_leaks']}"
+        )
+        for group in ("by_style", "by_format"):
+            for k, v in report[group].items():
+                print(
+                    f"  {group[3:]:6} {k:12} n={v['n']:3} recall@5={v['recall@5']:.3f} "
+                    f"mrr@10={v['mrr@10']:.3f}"
+                )
+        print(f"report: {out}")
+        rows.append(markdown_row(report))
+    print()
+    print("\n".join(rows))
     return 0
 
 
