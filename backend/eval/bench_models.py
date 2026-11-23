@@ -41,7 +41,7 @@ from app.core.config import get_settings
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 REPORTS_DIR = Path(__file__).parent / "reports"
-DEFAULT_MODELS = ["llama3.1:8b", "qwen3:8b"]
+DEFAULT_MODELS = ["qwen3:8b"]  # ADR-022; the 2026-11-23 run also used llama3.1:8b
 SCENARIOS = ("llm_only", "ml_gpu", "ml_cpu")
 PLACEMENT = {
     "llm_only": "GPU / none / none",

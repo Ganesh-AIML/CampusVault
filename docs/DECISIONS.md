@@ -109,3 +109,15 @@ Format: Status · Decision · Why · Consequences. Do not edit an accepted ADR t
 - **Decision:** Default `LLM_MODEL=qwen3:8b`, called with `think=false`. BGE-M3 and bge-reranker-v2-m3 load on the GPU in fp16 next to it. `llama3.1:8b` stays pulled as the fallback.
 - **Why (EVALUATION.md, Phase 0 table):** qwen3:8b was the more reliable tool caller: 24 of 25 cases right, with no tool calls on the 5 "no tool" prompts. llama3.1:8b got 22 of 25 and called `web_search` for rephrasing and translation; in this product an unneeded web search means an unneeded permission prompt and outbound query. With the embedder and reranker on the GPU, qwen3:8b generated 12.1 tok/s against llama3.1:8b's 9.9. On the CPU the reranker took about 18 s for 20 pairs against about 0.25 s on the GPU, which rules out CPU reranking.
 - **Consequences:** Peak VRAM is about 5.9 of 6 GB and Ollama keeps about a third of the layers on the CPU even with the LLM alone, so nothing else may use the GPU (ingestion runs one job at a time). The tool results come from one run of 25 cases, so they are re-checked on the agent's real prompts in Phase 6.
+
+## ADR-021: Chroma as a server; the ingestion worker embeds on the CPU
+- **Status:** Accepted (2026-11-23)
+- **Decision:** Chroma 1.5.9 runs as a Docker service (loopback port 8001, telemetry off) instead of the embedded `PersistentClient`. The ARQ worker is the only writer of Chroma and of the per-KB bm25s files (written to a new folder, then swapped in by rename). The worker embeds with BGE-M3 on the CPU (`INGEST_DEVICE=cpu`); the API keeps the GPU copy for queries.
+- **Why:** The API (reads) and the worker (writes) are separate processes, and Chroma's embedded mode is not safe across processes. A second fp16 BGE-M3 on the GPU would not fit next to the LLM (ADR-020: ~5.9 of 6 GB already used). CPU ingestion of the 35-document sample corpus (623 chunks) took about 8 minutes, which is acceptable for background work.
+- **Consequences:** One more container. Uploads are slower to become `ready` than with GPU embedding; `scripts/ingest_sample.py --device cuda` exists for bulk loads with the API stopped.
+
+## ADR-022: Only qwen3:8b is kept in Ollama
+- **Status:** Accepted (2026-11-23). Amends ADR-020, which kept llama3.1:8b as a fallback.
+- **Decision:** `llama3.1:8b` and `mistral:7b-instruct` were removed from Ollama at Ganesh's request; `qwen3:8b` is the only local model.
+- **Why:** Disk space (about 9 GB) and no planned use: the benchmark already chose qwen3:8b, and the provider switch (ADR-003) covers comparisons.
+- **Consequences:** Re-running the Phase 0 comparison needs `ollama pull llama3.1:8b` first. `eval/bench_models.py` now defaults to qwen3:8b only.

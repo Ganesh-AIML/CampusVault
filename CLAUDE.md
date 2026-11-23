@@ -70,7 +70,7 @@ Owner: Ganesh Singh (B.Tech AI & ML, TCET). This is a portfolio project aimed at
 - Shell: PowerShell (Git Bash also available).
 - Python 3.12.4 via the `py` launcher; `python` is not on PATH. Plan: use `uv` (install in Phase 0).
 - Node 22.19, Git 2.47, Docker 29.8 (Docker Desktop).
-- Ollama 0.21 installed natively (an update is available); only `mistral:7b-instruct` is pulled so far.
+- Ollama 0.40.17 installed natively; only `qwen3:8b` is pulled (ADR-020, ADR-022).
 - GPU: NVIDIA RTX 4050 Laptop, **6 GB VRAM**; RAM 14 GB. Ollama runs natively for GPU access; Postgres, Redis and SearXNG run in Docker.
 - v1 project, reference only, do not modify: `C:\Users\ganesh\OneDrive\Pictures\Desktop\My GITHUB\college-ai-assistant`
 
