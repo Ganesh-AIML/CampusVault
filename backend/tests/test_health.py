@@ -14,7 +14,7 @@ async def failing_check(*_):
 
 
 def patch_checks(monkeypatch, **overrides):
-    for name in ("check_database", "check_redis", "check_ollama", "check_searxng"):
+    for name in ("check_database", "check_redis", "check_ollama", "check_searxng", "check_chroma"):
         monkeypatch.setattr(health, name, overrides.get(name, ok_check))
 
 
@@ -24,7 +24,7 @@ def test_all_ok_returns_200(client, monkeypatch):
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
-    assert set(body["checks"]) == {"database", "redis", "ollama", "searxng"}
+    assert set(body["checks"]) == {"database", "redis", "ollama", "searxng", "chroma"}
 
 
 def test_one_failure_returns_503_with_error_type_only(client, monkeypatch):
@@ -54,4 +54,5 @@ def test_real_services(client):
     assert checks["database"]["ok"], checks["database"]
     assert checks["redis"]["ok"], checks["redis"]
     assert checks["searxng"]["ok"], checks["searxng"]
+    assert checks["chroma"]["ok"], checks["chroma"]
     assert "version" in checks["ollama"], checks["ollama"]  # reachable (model may not be pulled)

@@ -59,3 +59,38 @@ def test_files_are_stored_per_user(db_client, mehta_doc):
     root = db_client.app.state.settings.upload_dir
     files = [p for p in root.rglob("*") if p.is_file()]
     assert files and all(p.parent == root / "users" / me["id"] for p in files)
+
+
+def test_private_chunks_only_in_owner_indexes(db_client, tmp_path, monkeypatch):
+    """Phase 3: a private document's chunks exist only in its owner's Chroma collection and
+    BM25 index; the global and other users' indexes never contain them."""
+    import uuid
+
+    from conftest import chroma_store, render_sample, run_worker
+
+    from app.retrieval.stores.bm25_store import Bm25Index
+    from app.retrieval.stores.chroma_store import GLOBAL_COLLECTION, collection_name
+
+    settings = db_client.app.state.settings
+    shah = login(db_client, SHAH).json()
+    upload(db_client, make_pdf("Shah's own notes on project groups"), "groups.pdf")
+    mehta = login(db_client, MEHTA).json()
+    secret = "\n## 3. Vault\nThe strongroom access code is MANGO-LANTERN-4821.\n"
+    pdf = render_sample(tmp_path, monkeypatch, "pdf", extra=secret).read_bytes()
+    upload(db_client, pdf, "minutes.pdf")
+    run_worker(settings)
+
+    store = chroma_store(settings)
+    mehta_col = collection_name(uuid.UUID(mehta["id"]))
+    shah_col = collection_name(uuid.UUID(shah["id"]))
+
+    def phrase_in(collection: str) -> bool:
+        _, texts = store.all_chunks(collection)
+        return any("MANGO-LANTERN-4821" in t for t in texts)
+
+    assert phrase_in(mehta_col)
+    assert not phrase_in(shah_col) and not phrase_in(GLOBAL_COLLECTION)
+    hits = Bm25Index.load(settings.bm25_dir, shah_col).search("MANGO-LANTERN-4821 strongroom", 5)
+    mehta_ids = set(store.all_chunks(mehta_col)[0])
+    assert mehta_ids and not {h.id for h in hits} & mehta_ids
+    assert Bm25Index.load(settings.bm25_dir, GLOBAL_COLLECTION) is None

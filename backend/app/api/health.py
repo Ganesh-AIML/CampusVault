@@ -47,6 +47,11 @@ async def check_searxng(http: httpx2.AsyncClient, base_url: str) -> CheckResult:
     return True, {}
 
 
+async def check_chroma(http: httpx2.AsyncClient, base_url: str) -> CheckResult:
+    (await http.get(f"{base_url}/api/v2/heartbeat")).raise_for_status()
+    return True, {}
+
+
 async def timed(
     check: Callable[[], Awaitable[CheckResult]], timeout_s: float = CHECK_TIMEOUT_S
 ) -> dict[str, Any]:
@@ -64,12 +69,13 @@ async def timed(
 async def health(request: Request, response: Response) -> dict[str, Any]:
     state = request.app.state
     s = state.settings
-    names = ("database", "redis", "ollama", "searxng")
+    names = ("database", "redis", "ollama", "searxng", "chroma")
     results = await asyncio.gather(
         timed(lambda: check_database(state.engine)),
         timed(lambda: check_redis(state.redis)),
         timed(lambda: check_ollama(state.http, s.ollama_base_url, s.llm_model)),
         timed(lambda: check_searxng(state.http, s.searxng_url)),
+        timed(lambda: check_chroma(state.http, s.chroma_url)),
     )
     checks = dict(zip(names, results, strict=True))
     all_ok = all(c["ok"] for c in checks.values())

@@ -48,6 +48,18 @@ class Settings(BaseSettings):
     # Retrieval models
     embedding_model: str = "BAAI/bge-m3"
     reranker_model: str = "BAAI/bge-reranker-v2-m3"
+    # "auto" = cuda if available. The worker embeds on the CPU so it never holds a second copy
+    # of BGE-M3 on the 6 GB GPU next to the API's copy and the LLM (ADR-021).
+    ml_device: Literal["auto", "cuda", "cpu"] = "auto"
+    ingest_device: Literal["auto", "cuda", "cpu"] = "cpu"
+
+    # Indexes: Chroma server (docker compose, host port 8001) and per-scope bm25s files
+    chroma_url: str = "http://127.0.0.1:8001"
+    chroma_database: str = "rag"  # tests use their own database on the same server
+    bm25_dir: Path = REPO_ROOT / "data" / "bm25"
+    chunk_tokens: int = Field(default=300, gt=50)
+    chunk_overlap_tokens: int = Field(default=50, ge=0)
+    ocr_dpi: int = Field(default=300, ge=72)
 
     # Web search
     searxng_url: str = "http://127.0.0.1:8080"
@@ -61,7 +73,7 @@ class Settings(BaseSettings):
     def _empty_key_is_none(cls, v: object) -> object:
         return None if v in ("", None) else v
 
-    @field_validator("ollama_base_url", "searxng_url")
+    @field_validator("ollama_base_url", "searxng_url", "chroma_url")
     @classmethod
     def _strip_trailing_slash(cls, v: str) -> str:
         return v.rstrip("/")

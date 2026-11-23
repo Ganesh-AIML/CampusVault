@@ -24,6 +24,7 @@ from app.services.kb import bump_kb_version, scope_key
 
 log = get_logger("documents")
 INGEST_JOB = "ingest_document"
+PURGE_JOB = "purge_document"
 
 
 def _owned_by(owner_id: uuid.UUID | None) -> ColumnElement[bool]:
@@ -101,11 +102,24 @@ async def get_document(
 
 
 async def delete_document(
-    db: AsyncSession, settings: Settings, owner_id: uuid.UUID | None, document_id: uuid.UUID
+    db: AsyncSession,
+    queue: Any,
+    settings: Settings,
+    owner_id: uuid.UUID | None,
+    document_id: uuid.UUID,
 ) -> None:
+    """Remove the row (sections cascade), the file and, via the worker, the index entries.
+    Retrieval also ignores chunks whose document no longer exists, so the answer is correct
+    even before the purge job has run."""
     doc = await get_document(db, owner_id, document_id)
-    await db.delete(doc)  # sections cascade in the database
+    await db.delete(doc)
     await bump_kb_version(db, scope_key(owner_id))
     await db.commit()
     storage.delete_file(settings, owner_id, doc.stored_name)
+    await queue.enqueue_job(
+        PURGE_JOB,
+        str(owner_id) if owner_id else None,
+        str(document_id),
+        _job_id=f"purge:{document_id}",
+    )
     log_event(log, "document_deleted", document_id=str(document_id), scope=doc.scope)

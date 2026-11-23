@@ -74,9 +74,9 @@ async def get_private(user: FacultyUser, document_id: uuid.UUID, db: DbSession) 
 
 @router.delete("/documents/{document_id}", status_code=204)
 async def delete_private(
-    user: FacultyUser, document_id: uuid.UUID, db: DbSession, settings: SettingsDep
+    user: FacultyUser, document_id: uuid.UUID, db: DbSession, settings: SettingsDep, queue: Queue
 ) -> Response:
-    await svc.delete_document(db, settings, user.id, document_id)
+    await svc.delete_document(db, queue, settings, user.id, document_id)
     return Response(status_code=204)
 
 
@@ -98,7 +98,7 @@ async def list_global(_: AdminUser, db: DbSession) -> list[DocumentOut]:
 
 @router.delete("/admin/documents/{document_id}", status_code=204)
 async def delete_global(
-    _: AdminUser, document_id: uuid.UUID, db: DbSession, settings: SettingsDep
+    _: AdminUser, document_id: uuid.UUID, db: DbSession, settings: SettingsDep, queue: Queue
 ) -> Response:
-    await svc.delete_document(db, settings, None, document_id)
+    await svc.delete_document(db, queue, settings, None, document_id)
     return Response(status_code=204)
