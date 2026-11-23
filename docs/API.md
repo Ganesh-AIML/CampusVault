@@ -31,6 +31,15 @@ Status: **planned**. Update this file whenever an endpoint changes.
 | `done` | `{message_id, latency_ms, cache_hit}` |
 | `error` | `{code, message}` |
 
+## Projects (planned, Phase 8, ADR-025)
+| Method | Path | Role | Notes |
+|---|---|---|---|
+| GET / POST | `/projects` | faculty | caller's projects / `{name}` → `{id}` |
+| PATCH / DELETE | `/projects/{id}` | faculty | rename / delete with its chats, files and index entries; 404 if not owned |
+| GET / POST | `/projects/{id}/documents` | faculty | list / upload project files (multipart, → 202) |
+| POST | `/threads` | faculty | gains optional `{project_id}` |
+| POST | `/threads/{id}/messages` | faculty | gains optional `{effort: "low"\|"medium"\|"high"}` (default medium) |
+
 ## Private documents
 | Method | Path | Role | Notes |
 |---|---|---|---|

@@ -141,3 +141,14 @@ Format: Status · Decision · Why · Consequences. Do not edit an accepted ADR t
   - Rewriting standalone questions cost about 4 s per turn in the live smoke run and changed their wording, which defeated the cache.
   - Keying the cache per user means an answer quoting one user's private document can never be served to another; KB versions make every upload or delete invalidate old answers without scanning Redis.
 - **Consequences:** About 1 in 5 answerable questions is refused at this cut-off, mostly paraphrases; Phase 7 revisits this with condensed follow-ups and more labelled data. Two users asking the same global question do not share a cache entry.
+
+## ADR-025: Projects (chats + own files) and an effort setting
+- **Status:** Accepted (2026-11-23), Ganesh's choice; implemented with Phase 8.
+- **Decision:**
+  - A **Project** belongs to one faculty member and groups conversations and its own uploaded files (Gemini's "notebook", Claude's "project"). A chat inside a project searches the global KB, the user's private KB and the project's files. Project files live in their own scope (`kb_project_<id>` Chroma collection and BM25 index), owned by the user and isolated exactly like private KBs (ADR-004); deleting a project removes its chats, files and index entries.
+  - **Effort** per message, chosen with a slider in the input bar's "+" drawer:
+    - Low: rerank the fused top 20, use 3 sources, short answer (fastest).
+    - Medium (default): the ADR-023 pipeline, 5 sources.
+    - High: rerank the fused top 40, use 8 sources, detailed answer.
+- **Why:** Faculty work in separate contexts (a course, NAAC criterion work, a research proposal); a project keeps those files and chats together and puts its files in front of the retriever. Effort exposes a measured trade-off: reranking the top 40 cost 45% more retrieval time for about one extra item of Recall@5 (EVALUATION.md), and answer length drives generation time on a 12 tok/s model.
+- **Consequences:** New `projects` table, `threads.project_id` and `documents.project_id`; the retriever gains a project scope; the answer cache key includes the project's KB version and the effort level; isolation tests cover projects. Effort levels are measured with `eval/run_retrieval.py` before the UI ships them.

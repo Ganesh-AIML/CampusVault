@@ -56,6 +56,21 @@ A local-first assistant that:
 3. **Web permission.** "What are the latest AICTE internship credit rules?" → nothing relevant in either KB → prompt: `Search the web for: "AICTE internship credit guidelines 2026"` [Always allow] [Allow once] [Deny] → answer marked `[🔎 Web: aicte-india.org]`.
 4. **Memory and summary.** "Summarise the exam circular" → 5-point summary. Then "What's the deadline in it?" → "Exam form submission closes on 15 Dec." `[🌐 ESE Circular, p.2]`
 
+## UI requirements (Ganesh, 2026-11-23)
+Reference: the Gemini web app layout (dark theme, left sidebar, centred conversation, rounded input bar). Build in Phase 8; take further inspiration from current AI chat apps (Gemini, Claude, ChatGPT, Perplexity) and cherry-pick the best components, but these points are fixed:
+
+1. **Input bar:** no model picker and no microphone. A **send** button on the right (a stop button while an answer streams).
+2. **"+" button** at the left of the input bar opens a drawer with:
+   - **Upload files** (PDF, DOCX; into the current project if the chat is in one, else the private KB).
+   - **Effort slider:** Low / Medium / High (ADR-025), like Claude's effort control.
+3. **Left sidebar**, top to bottom:
+   - **New chat**
+   - **New project** (Gemini's "New notebook", named "Project" here), followed by the list of projects
+   - **Conversations** (recent chats, newest first; pin, rename, delete)
+4. **Profile and Settings** fixed at the bottom of the sidebar (avatar, name, role; settings gear), like the reference. The sidebar's top actions and bottom profile stay fixed; only the conversation and project lists scroll.
+5. Source chips under each answer (document, page, Global / Private / Project / Web), streaming text, and the permission prompt (Phase 6) inline in the conversation.
+6. Responsive: the sidebar collapses to a drawer on narrow screens; dark and light themes.
+
 ## Non-functional requirements
 
 | Area | Requirement |

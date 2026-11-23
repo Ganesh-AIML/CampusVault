@@ -61,9 +61,14 @@ Tick items as they are completed (wired into the live path and tested). One phas
 - [ ] FAISS vs Chroma benchmark
 - [ ] Tune chunk size, k, gate threshold; record before/after
 
-## Phase 8: Frontend
-- [ ] Login, chat with streaming and source chips (🌐 / 🔒 / 🔎)
-- [ ] Permission modal; settings page (revoke "Always allow")
+## Phase 8: Frontend (UI spec: PRD "UI requirements"; ADR-025)
+- [ ] Design research: current AI chat UIs (Gemini, Claude, ChatGPT, Perplexity); pick components and tokens
+- [ ] Backend for projects: `projects` table, `threads.project_id`, `documents.project_id`, project KB scope, API, isolation tests
+- [ ] Backend for effort: `effort` on `POST /threads/{id}/messages` (low / medium / high), measured with run_retrieval
+- [ ] Layout: fixed sidebar (New chat, New project + projects, Conversations) with fixed profile and settings at the bottom
+- [ ] Login, chat with streaming and source chips (🌐 / 🔒 / 🔎 / project), send and stop buttons
+- [ ] Input "+" drawer: upload files, effort slider
+- [ ] Permission prompt; settings page (revoke "Always allow")
 - [ ] My documents page with status; admin pages (global docs, users, stats, web switch)
 
 ## Phase 9: Ship
