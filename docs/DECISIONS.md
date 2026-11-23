@@ -103,3 +103,9 @@ Format: Status · Decision · Why · Consequences. Do not edit an accepted ADR t
 - **Decision:** `torch` comes from `download.pytorch.org/whl/cu130` on Windows (RTX 4050, driver 610.91 supports CUDA 13) and from the CPU index on Linux, configured with `[tool.uv.sources]` markers. One `uv.lock` covers both.
 - **Why:** PyPI's Windows wheel is CPU-only, so the GPU would be unused. GitHub Actions has no GPU, and the CPU wheel is far smaller to download in CI.
 - **Consequences:** Phase 9's Linux Docker image for the API runs embeddings on CPU unless a CUDA base image is chosen then.
+
+## ADR-020: qwen3:8b (thinking off) as the default LLM; embedder and reranker on the GPU
+- **Status:** Accepted (2026-11-23)
+- **Decision:** Default `LLM_MODEL=qwen3:8b`, called with `think=false`. BGE-M3 and bge-reranker-v2-m3 load on the GPU in fp16 next to it. `llama3.1:8b` stays pulled as the fallback.
+- **Why (EVALUATION.md, Phase 0 table):** qwen3:8b was the more reliable tool caller: 24 of 25 cases right, with no tool calls on the 5 "no tool" prompts. llama3.1:8b got 22 of 25 and called `web_search` for rephrasing and translation; in this product an unneeded web search means an unneeded permission prompt and outbound query. With the embedder and reranker on the GPU, qwen3:8b generated 12.1 tok/s against llama3.1:8b's 9.9. On the CPU the reranker took about 18 s for 20 pairs against about 0.25 s on the GPU, which rules out CPU reranking.
+- **Consequences:** Peak VRAM is about 5.9 of 6 GB and Ollama keeps about a third of the layers on the CPU even with the LLM alone, so nothing else may use the GPU (ingestion runs one job at a time). The tool results come from one run of 25 cases, so they are re-checked on the agent's real prompts in Phase 6.

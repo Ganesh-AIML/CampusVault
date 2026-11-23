@@ -1,0 +1,969 @@
+{
+  "created_utc": "2026-11-23T14:29:59+00:00",
+  "script": "backend/eval/bench_models.py",
+  "config": {
+    "models": [
+      "llama3.1:8b",
+      "qwen3:8b"
+    ],
+    "scenarios": [
+      "llm_only",
+      "ml_gpu",
+      "ml_cpu"
+    ],
+    "num_ctx": 8192,
+    "gen_runs": 3,
+    "gen_tokens": 256,
+    "embedder": "BAAI/bge-m3",
+    "reranker": "BAAI/bge-reranker-v2-m3",
+    "skip_tools": false
+  },
+  "env": {
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "driver": "610.91",
+    "vram_total_mib": 6141,
+    "ollama": "0.40.17",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.4",
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0",
+    "sentence_transformers": "6.3.0"
+  },
+  "models": {
+    "llama3.1:8b": {
+      "digest": "46e0c10c039e",
+      "capabilities": [
+        "completion",
+        "tools"
+      ],
+      "parameter_size": "8.0B",
+      "quantization": "Q4_K_M",
+      "think": null
+    },
+    "qwen3:8b": {
+      "digest": "500a1f067a9f",
+      "capabilities": [
+        "completion",
+        "tools",
+        "thinking"
+      ],
+      "parameter_size": "8.2B",
+      "quantization": "Q4_K_M",
+      "think": false
+    }
+  },
+  "results": [
+    {
+      "model": "llama3.1:8b",
+      "scenario": "llm_only",
+      "placement": "GPU / none / none",
+      "vram_baseline_mib": 0,
+      "generation": {
+        "load_s": 74.36,
+        "gen_tok_s_runs": [
+          15.2,
+          16.2,
+          16.3
+        ],
+        "gen_tok_s_median": 16.2,
+        "prompt_tok_s_median": 1057.5,
+        "prompt_tokens": [
+          853,
+          852,
+          852
+        ],
+        "output_tokens": [
+          256,
+          256,
+          256
+        ]
+      },
+      "llm_size_mib": 5901,
+      "llm_vram_mib": 4011,
+      "llm_gpu_fraction": 0.68,
+      "tools": {
+        "valid_calls": 20,
+        "positives": 20,
+        "correct_no_calls": 2,
+        "negatives": 5,
+        "outcomes": {
+          "correct_no_call": 2,
+          "unneeded_call": 3,
+          "valid": 20
+        },
+        "latency_s_median": 1.68,
+        "cases": [
+          {
+            "prompt": "What are the latest AICTE guidelines on internship credits for engineering students?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "AICTE guidelines internship credits engineering students"
+                }
+              }
+            ],
+            "latency_s": 1.9
+          },
+          {
+            "prompt": "Search the web for the current repo rate set by the RBI.",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "RBI current repo rate"
+                }
+              }
+            ],
+            "latency_s": 1.68
+          },
+          {
+            "prompt": "What is the last date to apply for GATE 2027?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "GATE 2027 last date to apply"
+                }
+              }
+            ],
+            "latency_s": 1.74
+          },
+          {
+            "prompt": "Find the latest news about University of Mumbai exam results.",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "University of Mumbai exam results latest news"
+                }
+              }
+            ],
+            "latency_s": 1.58
+          },
+          {
+            "prompt": "What's the weather forecast for Mumbai tomorrow?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "Mumbai weather forecast tomorrow"
+                }
+              }
+            ],
+            "latency_s": 1.46
+          },
+          {
+            "prompt": "Who won the most recent Smart India Hackathon in the software edition?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "Smart India Hackathon software edition winner"
+                }
+              }
+            ],
+            "latency_s": 1.76
+          },
+          {
+            "prompt": "Look up the official steps of the NAAC accreditation process.",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "NAAC accreditation process official steps"
+                }
+              }
+            ],
+            "latency_s": 1.6
+          },
+          {
+            "prompt": "What is the newest stable version of Python and when was it released?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "newest stable version of Python release date"
+                }
+              }
+            ],
+            "latency_s": 1.7
+          },
+          {
+            "prompt": "Has the UGC changed the Academic Bank of Credits rules this year?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "UGC Academic Bank of Credits rules change 2023"
+                }
+              }
+            ],
+            "latency_s": 1.95
+          },
+          {
+            "prompt": "Which free plagiarism checkers do researchers recommend right now?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "free plagiarism checkers recommended by researchers"
+                }
+              }
+            ],
+            "latency_s": 1.66
+          },
+          {
+            "prompt": "Summarise the ESE Nov-Dec 2026 circular.",
+            "expected": "summarize_document",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "summarize_document",
+                "arguments": {
+                  "document_name": "ESE Nov-Dec 2026 circular"
+                }
+              }
+            ],
+            "latency_s": 2.4
+          },
+          {
+            "prompt": "Give me a short summary of the Faculty Leave Policy document.",
+            "expected": "summarize_document",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "summarize_document",
+                "arguments": {
+                  "document_name": "Faculty Leave Policy"
+                }
+              }
+            ],
+            "latency_s": 2.02
+          },
+          {
+            "prompt": "Can you summarize my research proposal draft?",
+            "expected": "summarize_document",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "summarize_document",
+                "arguments": {
+                  "document_name": "research proposal draft"
+                }
+              }
+            ],
+            "latency_s": 1.88
+          },
+          {
+            "prompt": "TL;DR of the Hostel Rules please.",
+            "expected": "summarize_document",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "summarize_document",
+                "arguments": {
+                  "document_name": "Hostel Rules"
+                }
+              }
+            ],
+            "latency_s": 1.82
+          },
+          {
+            "prompt": "Summarize the key points of the odd semester Academic Calendar.",
+            "expected": "summarize_document",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "summarize_document",
+                "arguments": {
+                  "document_name": "Odd Semester Academic Calendar"
+                }
+              }
+            ],
+            "latency_s": 1.95
+          },
+          {
+            "prompt": "Which documents have I uploaded?",
+            "expected": "list_my_documents",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "list_my_documents",
+                "arguments": {}
+              }
+            ],
+            "latency_s": 1.04
+          },
+          {
+            "prompt": "List my files.",
+            "expected": "list_my_documents",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "list_my_documents",
+                "arguments": {}
+              }
+            ],
+            "latency_s": 1.03
+          },
+          {
+            "prompt": "Show me all the documents in my private knowledge base.",
+            "expected": "list_my_documents",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "list_my_documents",
+                "arguments": {}
+              }
+            ],
+            "latency_s": 1.04
+          },
+          {
+            "prompt": "Did I upload any files yet? What are they called?",
+            "expected": "list_my_documents",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "list_my_documents",
+                "arguments": {}
+              }
+            ],
+            "latency_s": 1.12
+          },
+          {
+            "prompt": "What documents do I have stored here?",
+            "expected": "list_my_documents",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "list_my_documents",
+                "arguments": {}
+              }
+            ],
+            "latency_s": 1.03
+          },
+          {
+            "prompt": "Thanks, that was helpful!",
+            "expected": null,
+            "outcome": "correct_no_call",
+            "calls": [],
+            "latency_s": 2.11
+          },
+          {
+            "prompt": "Hi, good morning.",
+            "expected": null,
+            "outcome": "correct_no_call",
+            "calls": [],
+            "latency_s": 0.45
+          },
+          {
+            "prompt": "Rephrase this more politely: 'Submit the form now.'",
+            "expected": null,
+            "outcome": "unneeded_call",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "submit form politely"
+                }
+              }
+            ],
+            "latency_s": 1.44
+          },
+          {
+            "prompt": "Translate the word 'attendance' into Hindi.",
+            "expected": null,
+            "outcome": "unneeded_call",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "translate attendance to Hindi"
+                }
+              }
+            ],
+            "latency_s": 1.36
+          },
+          {
+            "prompt": "Write a one-line thank-you note to a colleague who covered my lecture.",
+            "expected": null,
+            "outcome": "unneeded_call",
+            "calls": [
+              {
+                "index": 0,
+                "name": "summarize_document",
+                "arguments": {
+                  "document_name": "Thank You Note to Colleague"
+                }
+              }
+            ],
+            "latency_s": 1.87
+          }
+        ]
+      },
+      "vram_peak_mib": 4115
+    },
+    {
+      "model": "llama3.1:8b",
+      "scenario": "ml_gpu",
+      "placement": "GPU / GPU / GPU",
+      "vram_baseline_mib": 9,
+      "ml_load_s": 33.4,
+      "vram_after_ml_mib": 2311,
+      "generation": {
+        "load_s": 14.97,
+        "gen_tok_s_runs": [
+          10.0,
+          9.5,
+          9.9
+        ],
+        "gen_tok_s_median": 9.9,
+        "prompt_tok_s_median": 128.9,
+        "prompt_tokens": [
+          853,
+          852,
+          852
+        ],
+        "output_tokens": [
+          256,
+          256,
+          256
+        ]
+      },
+      "llm_size_mib": 5901,
+      "llm_vram_mib": 4011,
+      "llm_gpu_fraction": 0.68,
+      "ml": {
+        "query_embed_ms_p50": 124.9,
+        "embed_64_chunks_s": 1.77,
+        "chunks_per_s": 36.1,
+        "rerank_20_ms_p50": 278.4
+      },
+      "vram_peak_mib": 5894
+    },
+    {
+      "model": "llama3.1:8b",
+      "scenario": "ml_cpu",
+      "placement": "GPU / CPU / CPU",
+      "vram_baseline_mib": 128,
+      "ml_load_s": 30.5,
+      "vram_after_ml_mib": 128,
+      "generation": {
+        "load_s": 15.12,
+        "gen_tok_s_runs": [
+          15.4,
+          15.4,
+          14.8
+        ],
+        "gen_tok_s_median": 15.4,
+        "prompt_tok_s_median": 1087.7,
+        "prompt_tokens": [
+          853,
+          852,
+          852
+        ],
+        "output_tokens": [
+          256,
+          256,
+          256
+        ]
+      },
+      "llm_size_mib": 5901,
+      "llm_vram_mib": 4011,
+      "llm_gpu_fraction": 0.68,
+      "ml": {
+        "query_embed_ms_p50": 482.4,
+        "embed_64_chunks_s": 146.31,
+        "chunks_per_s": 0.4,
+        "rerank_20_ms_p50": 17916.5
+      },
+      "vram_peak_mib": 4235
+    },
+    {
+      "model": "qwen3:8b",
+      "scenario": "llm_only",
+      "placement": "GPU / none / none",
+      "vram_baseline_mib": 128,
+      "generation": {
+        "load_s": 14.11,
+        "gen_tok_s_runs": [
+          12.6,
+          11.3,
+          10.7
+        ],
+        "gen_tok_s_median": 11.3,
+        "prompt_tok_s_median": 978.9,
+        "prompt_tokens": [
+          892,
+          891,
+          891
+        ],
+        "output_tokens": [
+          256,
+          256,
+          256
+        ]
+      },
+      "llm_size_mib": 6294,
+      "llm_vram_mib": 3996,
+      "llm_gpu_fraction": 0.635,
+      "tools": {
+        "valid_calls": 19,
+        "positives": 20,
+        "correct_no_calls": 5,
+        "negatives": 5,
+        "outcomes": {
+          "correct_no_call": 5,
+          "valid": 19,
+          "wrong_tool": 1
+        },
+        "latency_s_median": 2.27,
+        "cases": [
+          {
+            "prompt": "What are the latest AICTE guidelines on internship credits for engineering students?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "latest AICTE guidelines on internship credits for engineering students"
+                }
+              }
+            ],
+            "latency_s": 2.53
+          },
+          {
+            "prompt": "Search the web for the current repo rate set by the RBI.",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "current repo rate set by the RBI"
+                }
+              }
+            ],
+            "latency_s": 2.35
+          },
+          {
+            "prompt": "What is the last date to apply for GATE 2027?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "last date to apply for GATE 2027"
+                }
+              }
+            ],
+            "latency_s": 2.77
+          },
+          {
+            "prompt": "Find the latest news about University of Mumbai exam results.",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "latest news about University of Mumbai exam results"
+                }
+              }
+            ],
+            "latency_s": 2.36
+          },
+          {
+            "prompt": "What's the weather forecast for Mumbai tomorrow?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "weather forecast for Mumbai tomorrow"
+                }
+              }
+            ],
+            "latency_s": 2.22
+          },
+          {
+            "prompt": "Who won the most recent Smart India Hackathon in the software edition?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "most recent Smart India Hackathon software edition winner"
+                }
+              }
+            ],
+            "latency_s": 2.62
+          },
+          {
+            "prompt": "Look up the official steps of the NAAC accreditation process.",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "official steps of the NAAC accreditation process"
+                }
+              }
+            ],
+            "latency_s": 2.27
+          },
+          {
+            "prompt": "What is the newest stable version of Python and when was it released?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "newest stable version of Python and release date"
+                }
+              }
+            ],
+            "latency_s": 2.34
+          },
+          {
+            "prompt": "Has the UGC changed the Academic Bank of Credits rules this year?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "UGC changed Academic Bank of Credits rules 2023"
+                }
+              }
+            ],
+            "latency_s": 2.8
+          },
+          {
+            "prompt": "Which free plagiarism checkers do researchers recommend right now?",
+            "expected": "web_search",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "web_search",
+                "arguments": {
+                  "query": "free plagiarism checkers recommended by researchers"
+                }
+              }
+            ],
+            "latency_s": 2.35
+          },
+          {
+            "prompt": "Summarise the ESE Nov-Dec 2026 circular.",
+            "expected": "summarize_document",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "summarize_document",
+                "arguments": {
+                  "document_name": "ESE Nov-Dec 2026 circular"
+                }
+              }
+            ],
+            "latency_s": 2.86
+          },
+          {
+            "prompt": "Give me a short summary of the Faculty Leave Policy document.",
+            "expected": "summarize_document",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "summarize_document",
+                "arguments": {
+                  "document_name": "Faculty Leave Policy"
+                }
+              }
+            ],
+            "latency_s": 2.23
+          },
+          {
+            "prompt": "Can you summarize my research proposal draft?",
+            "expected": "summarize_document",
+            "outcome": "wrong_tool",
+            "calls": [
+              {
+                "index": 0,
+                "name": "list_my_documents",
+                "arguments": {}
+              }
+            ],
+            "latency_s": 1.87
+          },
+          {
+            "prompt": "TL;DR of the Hostel Rules please.",
+            "expected": "summarize_document",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "summarize_document",
+                "arguments": {
+                  "document_name": "Hostel Rules"
+                }
+              }
+            ],
+            "latency_s": 2.63
+          },
+          {
+            "prompt": "Summarize the key points of the odd semester Academic Calendar.",
+            "expected": "summarize_document",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "summarize_document",
+                "arguments": {
+                  "document_name": "odd semester Academic Calendar"
+                }
+              }
+            ],
+            "latency_s": 2.74
+          },
+          {
+            "prompt": "Which documents have I uploaded?",
+            "expected": "list_my_documents",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "list_my_documents",
+                "arguments": {}
+              }
+            ],
+            "latency_s": 1.88
+          },
+          {
+            "prompt": "List my files.",
+            "expected": "list_my_documents",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "list_my_documents",
+                "arguments": {}
+              }
+            ],
+            "latency_s": 1.96
+          },
+          {
+            "prompt": "Show me all the documents in my private knowledge base.",
+            "expected": "list_my_documents",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "list_my_documents",
+                "arguments": {}
+              }
+            ],
+            "latency_s": 1.8
+          },
+          {
+            "prompt": "Did I upload any files yet? What are they called?",
+            "expected": "list_my_documents",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "list_my_documents",
+                "arguments": {}
+              }
+            ],
+            "latency_s": 1.76
+          },
+          {
+            "prompt": "What documents do I have stored here?",
+            "expected": "list_my_documents",
+            "outcome": "valid",
+            "calls": [
+              {
+                "index": 0,
+                "name": "list_my_documents",
+                "arguments": {}
+              }
+            ],
+            "latency_s": 1.75
+          },
+          {
+            "prompt": "Thanks, that was helpful!",
+            "expected": null,
+            "outcome": "correct_no_call",
+            "calls": [],
+            "latency_s": 2.09
+          },
+          {
+            "prompt": "Hi, good morning.",
+            "expected": null,
+            "outcome": "correct_no_call",
+            "calls": [],
+            "latency_s": 1.15
+          },
+          {
+            "prompt": "Rephrase this more politely: 'Submit the form now.'",
+            "expected": null,
+            "outcome": "correct_no_call",
+            "calls": [],
+            "latency_s": 1.22
+          },
+          {
+            "prompt": "Translate the word 'attendance' into Hindi.",
+            "expected": null,
+            "outcome": "correct_no_call",
+            "calls": [],
+            "latency_s": 2.5
+          },
+          {
+            "prompt": "Write a one-line thank-you note to a colleague who covered my lecture.",
+            "expected": null,
+            "outcome": "correct_no_call",
+            "calls": [],
+            "latency_s": 1.7
+          }
+        ]
+      },
+      "vram_peak_mib": 4241
+    },
+    {
+      "model": "qwen3:8b",
+      "scenario": "ml_gpu",
+      "placement": "GPU / GPU / GPU",
+      "vram_baseline_mib": 128,
+      "ml_load_s": 14.9,
+      "vram_after_ml_mib": 2310,
+      "generation": {
+        "load_s": 12.58,
+        "gen_tok_s_runs": [
+          12.1,
+          12.1,
+          12.6
+        ],
+        "gen_tok_s_median": 12.1,
+        "prompt_tok_s_median": 894.8,
+        "prompt_tokens": [
+          892,
+          891,
+          891
+        ],
+        "output_tokens": [
+          256,
+          256,
+          256
+        ]
+      },
+      "llm_size_mib": 6294,
+      "llm_vram_mib": 3996,
+      "llm_gpu_fraction": 0.635,
+      "ml": {
+        "query_embed_ms_p50": 64.7,
+        "embed_64_chunks_s": 1.2,
+        "chunks_per_s": 53.4,
+        "rerank_20_ms_p50": 254.0
+      },
+      "vram_peak_mib": 5886
+    },
+    {
+      "model": "qwen3:8b",
+      "scenario": "ml_cpu",
+      "placement": "GPU / CPU / CPU",
+      "vram_baseline_mib": 121,
+      "ml_load_s": 16.4,
+      "vram_after_ml_mib": 121,
+      "generation": {
+        "load_s": 10.78,
+        "gen_tok_s_runs": [
+          12.9,
+          12.8,
+          12.6
+        ],
+        "gen_tok_s_median": 12.8,
+        "prompt_tok_s_median": 958.7,
+        "prompt_tokens": [
+          892,
+          891,
+          891
+        ],
+        "output_tokens": [
+          256,
+          256,
+          256
+        ]
+      },
+      "llm_size_mib": 6294,
+      "llm_vram_mib": 3996,
+      "llm_gpu_fraction": 0.635,
+      "ml": {
+        "query_embed_ms_p50": 99.8,
+        "embed_64_chunks_s": 56.76,
+        "chunks_per_s": 1.1,
+        "rerank_20_ms_p50": 18871.3
+      },
+      "vram_peak_mib": 4230
+    }
+  ]
+}

@@ -41,7 +41,7 @@ class Settings(BaseSettings):
 
     # LLM. Cloud providers are allowed only for the synthetic sample corpus (ADR-003, I8).
     llm_provider: Literal["ollama", "openai", "google_genai", "anthropic"] = "ollama"
-    llm_model: str = "llama3.1:8b"
+    llm_model: str = "qwen3:8b"  # ADR-020
     ollama_base_url: str = "http://127.0.0.1:11434"
     llm_num_ctx: int = Field(default=8192, gt=0)
 
