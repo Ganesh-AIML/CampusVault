@@ -2,8 +2,9 @@
 
 The message is embedded with BGE-M3 (already loaded for retrieval) and compared with a few
 labelled example utterances per route. The route of the closest examples wins, but only if it
-beats "question" by MARGIN; when unsure we fall back to "question", the safe default (it still
-answers from the documents or refuses). An explicit "summarise ..." command always routes to
+beats "question" by MARGIN (and, for "summarise", the message contains a summary word); when
+unsure we fall back to "question", the safe default (it still answers from the documents or
+refuses). An explicit "summarise ..." command always routes to
 summarise, and "remember that ..." stores a preference.
 """
 
@@ -63,6 +64,15 @@ MARGIN = 0.05
 SUMMARISE_CMD = re.compile(
     r"^\s*(please\s+)?(summari[sz]e|give\s+(me\s+)?a\s+summary\s+of|summary\s+of)\b", re.I
 )
+# Similarity alone may only pick "summarise" when the message also asks for a summary in plain
+# words; otherwise a question that merely shares topic words with a summary example (live
+# golden g-005: "If a student gets a PPO from their internship company ...") got a whole-document
+# summary instead of an answer.
+SUMMARY_CUE = re.compile(
+    r"\b(summar\w*|sum\s+(it\s+|this\s+|that\s+)?up|overview|tl;?\s?dr|gist|highlights?|"
+    r"key\s+(points|takeaways|facts)|main\s+(points|ideas)|brief\s+me|in\s+brief|recap)\b",
+    re.I,
+)
 REMEMBER_CMD = re.compile(
     r"^\s*(please\s+)?(remember\s+(that\s+)?|from\s+now\s+on,?\s+|note\s+that\s+i\s+)(?P<pref>.+)",
     re.I,
@@ -103,4 +113,6 @@ class EmbeddingRouter:
         best = max(s, key=s.get)
         if best != "question" and s[best] - s["question"] < MARGIN:
             return "question"
+        if best == "summarise" and not SUMMARY_CUE.search(message):
+            return "question"  # topic words alone ("internship ...") are not a summary request
         return best

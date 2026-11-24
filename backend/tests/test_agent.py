@@ -38,6 +38,15 @@ def test_router_examples_and_commands():
     assert r.route("how many casual leaves do I get") == "question"
 
 
+def test_router_needs_a_summary_word_to_pick_summarise():
+    r = EmbeddingRouter(lambda texts: fake_embed(texts))
+    # identical to a summarise example except for the summary words
+    assert r.route("brief overview of the leave policy document") == "summarise"
+    assert r.route("the leave policy document") == "question"
+    assert r.route("tl;dr of the internship policy") == "summarise"
+    assert r.route("of the internship policy, by when do they report it") == "question"
+
+
 pytestmark = pytest.mark.db
 
 

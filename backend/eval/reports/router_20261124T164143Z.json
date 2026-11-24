@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-24",
+  "margin": 0.05,
+  "items": 32,
+  "accuracy": 0.969,
+  "golden_questions": {
+    "n": 80,
+    "routed_question": 80,
+    "share": 1.0,
+    "off_route": []
+  },
+  "per_route": {
+    "question": {
+      "precision": 0.933,
+      "recall": 1.0,
+      "n": 14
+    },
+    "small_talk": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "n": 10
+    },
+    "summarise": {
+      "precision": 1.0,
+      "recall": 0.875,
+      "n": 8
+    }
+  },
+  "confusion": {
+    "question->question": 14,
+    "small_talk->small_talk": 10,
+    "summarise->question": 1,
+    "summarise->summarise": 7
+  },
+  "errors": [
+    {
+      "text": "what does the mentor mentee guidelines document cover overall",
+      "gold": "summarise",
+      "pred": "question"
+    }
+  ]
+}
