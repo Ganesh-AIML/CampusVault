@@ -52,8 +52,9 @@ class ChatRuntime:
         from psycopg_pool import AsyncConnectionPool
 
         device = registry.resolve_device(settings.ml_device)
+        embed_device = registry.resolve_device(settings.embed_device or settings.ml_device)
         embed_query = overrides.get("embed_query") or (
-            lambda q: registry.embed([q], settings.embedding_model, device)[0]
+            lambda q: registry.embed([q], settings.embedding_model, embed_device)[0]
         )
         rerank = overrides.get("rerank") or (
             lambda q, texts: registry.rerank_scores(q, texts, settings.reranker_model, device)
@@ -78,7 +79,7 @@ class ChatRuntime:
         else:
 
             def embed_texts(texts: list[str]) -> Any:
-                return registry.embed(texts, settings.embedding_model, device)
+                return registry.embed(texts, settings.embedding_model, embed_device)
 
         web = overrides.get("web_search") or (
             lambda q: searxng_search(http, settings.searxng_url, q)

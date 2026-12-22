@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     llm_model: str = "qwen3:8b"  # ADR-020
     ollama_base_url: str = "http://127.0.0.1:11434"
     llm_num_ctx: int = Field(default=8192, gt=0)
+    # Layers of the LLM on the GPU; None lets Ollama decide. On the 6 GB laptop Ollama's own
+    # choice plus the API's models overcommits VRAM and Windows pages GPU memory to system RAM
+    # (ADR-027), so a fixed value keeps everything resident.
+    llm_num_gpu: int | None = Field(default=None, ge=0)
 
     # Retrieval models
     embedding_model: str = "BAAI/bge-m3"
@@ -52,6 +56,9 @@ class Settings(BaseSettings):
     # of BGE-M3 on the 6 GB GPU next to the API's copy and the LLM (ADR-021).
     ml_device: Literal["auto", "cuda", "cpu"] = "auto"
     ingest_device: Literal["auto", "cuda", "cpu"] = "cpu"
+    # Query embedding (retrieval + router) in the API; None = same as ml_device. The reranker
+    # always uses ml_device.
+    embed_device: Literal["auto", "cuda", "cpu"] | None = None
 
     # Indexes: Chroma server (docker compose, host port 8001) and per-scope bm25s files
     chroma_url: str = "http://127.0.0.1:8001"
