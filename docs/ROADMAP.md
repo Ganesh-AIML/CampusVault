@@ -78,5 +78,5 @@ Tick items as they are completed (wired into the live path and tested). One phas
 - [ ] Demo recording (optional, Ganesh)
 
 ## Phase 10: Résumé and portfolio
-- [ ] Rewrite résumé project bullets using only EVALUATION.md numbers
-- [ ] Update portfolio project entry (`My Resume/react-portfolio/src/portfolio-data.md`)
+- [x] Rewrite résumé project bullets using only EVALUATION.md numbers (ELIP-tailored résumé)
+- [x] Update portfolio project entry (`My Resume/react-portfolio/src/portfolio-data.md`)

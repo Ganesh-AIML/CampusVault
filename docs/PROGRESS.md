@@ -16,8 +16,9 @@ Newest entry first. Each entry: date, done, next, blockers / open questions.
 - Query embedder now defaults to the CPU (`EMBED_DEVICE=cpu`): first-token p50 1.9 s on all 80 golden questions, from 6.2 s.
 - Eval harness fixed for Phase 8 (`graph_config` takes a thread row; scanned PDFs in the chunk ablation). ARCHITECTURE question flow now follows the graph's node order. README results table filled; screenshots retaken with the GPU free.
 
+- Phase 10: CampusVault bullets in the ELIP-tailored résumé and the portfolio entry (`portfolio-data.md`, `site.js`) now quote only EVALUATION.md numbers; left uncommitted in the résumé repo for Ganesh to review. The general résumé is unchanged (already one full page).
+
 **Next**
-- Phase 10: résumé bullets and portfolio entry from EVALUATION.md numbers.
 - Optional: a short demo recording for the README; a stronger judge (Gemini) for a second RAGAS opinion.
 
 **Blockers / notes**
