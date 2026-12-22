@@ -74,7 +74,8 @@ Tick items as they are completed (wired into the live path and tested). One phas
 ## Phase 9: Ship
 - [x] Full Docker Compose (API, worker, Postgres, Redis, SearXNG; Ollama native)
 - [x] CI: ruff, pytest, isolation test, retrieval eval smoke on a tiny subset
-- [ ] README: quick start, architecture diagram, results table, screenshots, demo recording
+- [x] README: quick start, architecture diagram, results table, screenshots
+- [ ] Demo recording (optional, Ganesh)
 
 ## Phase 10: Résumé and portfolio
 - [ ] Rewrite résumé project bullets using only EVALUATION.md numbers

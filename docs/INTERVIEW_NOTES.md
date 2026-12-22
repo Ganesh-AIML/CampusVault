@@ -72,6 +72,50 @@ Database (`SELECT 1`), Redis (`PING`), Ollama (reachable and the configured mode
 **Why does CI skip some tests?**
 Tests marked `integration` need Postgres, Redis, Ollama and SearXNG. CI runs lint and all unit tests; integration tests run on my machine where the services exist.
 
+## Phases 5 to 7: router, agent, cache, evaluation
+
+**How does the router decide what kind of message it is, without an LLM?**
+It embeds the message with BGE-M3 (already loaded for retrieval) and compares it with a small list of labelled example sentences for "question", "summarise" and "small talk". Another route wins only if it beats "question" by a margin; when unsure it stays a question, because a missed retrieval is the costly mistake. Explicit commands like "summarise ..." or "remember that ..." are matched directly.
+
+**Why the "summary word" rule?**
+In a live run, a real question about reporting a PPO to the college shared topic words with a summarise example, so the user got a whole-document summary instead of an answer. Now similarity may pick "summarise" only if the message also contains a plain summary word (summarise, overview, key points, tl;dr, gist, highlights). Topic words alone keep it a question. A test checks that every golden question stays on the question path.
+
+**What does the PII scrubber do?**
+Before a web query is shown to the user, it removes personal data with patterns: emails, phone numbers and extensions, Aadhaar and PAN numbers, roll numbers, long digit runs, titled names ("Dr. ...") and the user's own name. It also removes names that appear in the user's private documents, since those are the most likely to leak. The user then sees the cleaned query, so the scrubber is a safety net, not the only check.
+
+**What actually happens when the graph pauses for web permission?**
+The web-permission node calls LangGraph's `interrupt()`. LangGraph saves the whole graph state to the Postgres checkpointer and stops; the SSE stream ends with a `permission_request` event. When the user clicks Always / Once / Deny, `POST /threads/{id}/permission` resumes the same thread from that checkpoint, so nothing is recomputed and settings like effort are kept. A new message while a request is pending counts as Deny.
+
+**What is in the answer-cache key, and what is never cached?**
+The key is a SHA-256 hash of the user id, the normalised standalone question, the KB version of every scope the user can read (global, private, and the project if any), the model, the prompt version, the effort level and saved preferences. Hashing means questions are not readable from Redis keys. Only grounded answers from the knowledge bases are cached; web answers and refusals are not.
+
+**How does invalidation work without scanning Redis?**
+Each knowledge base has a version number in Postgres. Uploading or deleting a document bumps it, so every key built with the old version simply stops matching, and old entries expire on their own after their time limit. Bumping `PROMPT_VERSION` when prompts change does the same for all users.
+
+**Why is a project a separate knowledge base and not a filter on the private one?**
+Same reason as private KBs (ADR-004): with one shared collection, a single forgotten filter leaks data. A project gets its own Chroma collection, BM25 index, upload folder and KB version, and only chats inside that project open it. The project id comes from the thread row loaded with the caller's id, never from the request body.
+
+**What do the four RAGAS metrics mean?**
+- Faithfulness: the answer is split into claims, and each claim is checked against the passages the LLM read. It measures hallucination.
+- Answer relevancy: the judge writes questions that the answer would fit, and we compare them with the real question by embedding similarity. It measures whether the answer is on topic, not whether it is correct.
+- Context precision: whether the useful passages are ranked near the top of what was retrieved.
+- Context recall: how much of the reference answer can be found in the retrieved passages. It measures whether retrieval brought everything needed.
+
+**Why use an LLM as the judge?**
+Answers are free text, so exact-match scoring does not work, and grading dozens of answers by hand for every change is too slow. An LLM judge can check claims against passages at scale and the same way each time. The scores are relative: useful for comparing configs, not as absolute truth.
+
+**Why is the judge the local qwen3:8b, and what is the catch?**
+Ganesh chose it: no API key, no quota and nothing leaves the machine, even though the sample corpus would have been allowed on Gemini. The catch is self-preference bias: qwen3 grades answers that qwen3 wrote, and a model tends to agree with its own style and mistakes, so scores may be too generous. An 8B judge is also weaker than a large cloud model. We say this next to the numbers, and the script still supports a Gemini judge for a cross-check.
+
+**FAISS or Chroma?**
+FAISS is a library: an index in your own process, very fast, with exact (flat) and approximate (HNSW) search, but persistence, metadata and safe access from several processes are your problem. Chroma is a server with collections, metadata and persistence, so the API can read while the ingestion worker writes. At this corpus size both are fast, so Chroma stays for its features; FAISS is kept behind the same interface as a benchmark (results in EVALUATION.md).
+
+**What was the GPU memory overcommit problem?**
+The 6 GB card holds qwen3:8b plus the BGE-M3 embedder and the reranker, which is right at the limit. On Windows the driver does not fail when GPU memory runs out; it quietly pages part of it to system RAM, so the LLM got much slower with no error. I measured three settings with the Windows GPU memory counters. Moving only the query embedder to the CPU (`EMBED_DEVICE=cpu`, now the default) is cheap for one short query (about 0.1 s) and cut the median time to first token from 7.5 s to 1.7 s. The reranker stays on the GPU because on the CPU it is far too slow. `LLM_NUM_GPU` (how many LLM layers Ollama puts on the GPU) exists as a knob but is left unset.
+
+**Why stream with `fetch` over POST instead of `EventSource`?**
+The browser's `EventSource` only does GET and cannot send a body, so the question would have to go into the URL, where proxies and logs can record it. We POST the question as JSON and read the response body as a stream with `fetch`, then parse the Server-Sent Events format ourselves (events split by blank lines, chunks that cut an event in half, CRLF). An `AbortController` gives the Stop button, and the httpOnly cookie is sent automatically on the same origin.
+
 ## Phase 9: shipping (Docker and CI)
 
 **How is the app packaged?**

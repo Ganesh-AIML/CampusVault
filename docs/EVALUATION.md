@@ -56,6 +56,8 @@ Reading the table:
 - Weak spots left: follow-up questions (need the condense step, Phase 5) and multi-part questions (Recall@5 0.833).
 
 
+Isolation: every retrieval report above (2026-11-23 to 2026-12-22, all 80 golden questions per run, including the 8 isolation probes asked by a faculty member who does not own the document) has `isolation_leaks: 0`: no passage from another user's private KB was returned. Project isolation is covered by `tests/test_isolation.py`.
+
 ### Chunk size
 Script: `uv run python -m eval.run_retrieval --pipeline chunks150 chunks300 chunks500` (2026-12-22, commit 9be6332). In-memory copy of the full pipeline (hybrid, rerank top 20, best chunk per section) over chunks cut by the app's own loader and chunker; overlap is one sixth of the chunk size (the live setting is 300 / 50). Reports `retrieval_chunks{150,300,500}_20261222T083633Z.json`.
 
