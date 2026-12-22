@@ -3,8 +3,54 @@
 #   docker compose up -d        start
 #   docker compose ps           status (all four should be "healthy")
 #   docker compose down         stop (data kept in named volumes)
+#
+# Full stack (profile "app": migrate, api, worker, web; Ollama stays native). See docs/DEPLOY.md.
+#   docker compose --profile app build
+#   docker compose --profile app run --rm migrate
+#   docker compose --profile app up -d
+#   GPU (Linux/WSL2 + NVIDIA Container Toolkit): add -f docker-compose.gpu.yml
 
 name: college-rag
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-rag}:${POSTGRES_PASSWORD:-rag}@postgres:5432/${POSTGRES_DB:-rag}
+  REDIS_URL: redis://redis:6379/0
+  CHROMA_URL: http://chroma:8000
+  SEARXNG_URL: http://searxng:8080
+  # Ollama runs natively on the host (GPU). On Linux it must listen beyond loopback
+  # (OLLAMA_HOST=0.0.0.0); Docker Desktop forwards host.docker.internal to the host.
+  OLLAMA_BASE_URL: ${OLLAMA_DOCKER_URL:-http://host.docker.internal:11434}
+  UPLOAD_DIR: /srv/data/uploads
+  BM25_DIR: /srv/data/bm25
+
+x-backend: &backend
+  profiles: ["app"]
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+    args:
+      TORCH_VARIANT: cpu
+  image: college-rag-backend:latest
+  env_file:
+    - path: .env
+      required: false
+  environment: *backend-env
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  volumes:
+    - app_data:/srv/data
+    - hf_cache:/home/app/.cache/huggingface
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    chroma:
+      condition: service_healthy
+    searxng:
+      condition: service_healthy
+  restart: unless-stopped
+
 
 services:
   postgres:
@@ -79,7 +125,52 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # ---------- application (profile "app") ----------
+  # One image (backend/Dockerfile) for migrate, api and worker. Settings come from .env
+  # (optional file; secrets such as JWT_SECRET live there) and are overridden below so the
+  # containers use service names instead of the host's 127.0.0.1 ports.
+
+  migrate:
+    # One-shot: docker compose --profile app run --rm migrate. Never runs on API start.
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-8000}:8000"
+    environment:
+      <<: *backend-env
+      # client IPs for the login rate limit come from the web proxy's X-Forwarded-For
+      FORWARDED_ALLOW_IPS: "*"
+
+  worker:
+    <<: *backend
+    command: ["arq", "app.worker.WorkerSettings"]
+    healthcheck:
+      disable: true
+
+  web:
+    profiles: ["app"]
+    build:
+      context: ./frontend
+    image: college-rag-web:latest
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-3000}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pg_data:
   redis_data:
   chroma_data:
+  app_data:      # uploads + BM25 indexes + rendered sample corpus, shared by api and worker
+  hf_cache:      # Hugging Face weights (BGE-M3, reranker): downloaded once

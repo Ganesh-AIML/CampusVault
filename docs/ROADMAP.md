@@ -72,8 +72,8 @@ Tick items as they are completed (wired into the live path and tested). One phas
 - [ ] My documents page with status; admin pages (global docs, users, stats, web switch)
 
 ## Phase 9: Ship
-- [ ] Full Docker Compose (API, worker, Postgres, Redis, SearXNG; Ollama native)
-- [ ] CI: ruff, pytest, isolation test, retrieval eval smoke on a tiny subset
+- [x] Full Docker Compose (API, worker, Postgres, Redis, SearXNG; Ollama native)
+- [x] CI: ruff, pytest, isolation test, retrieval eval smoke on a tiny subset
 - [ ] README: quick start, architecture diagram, results table, screenshots, demo recording
 
 ## Phase 10: Résumé and portfolio

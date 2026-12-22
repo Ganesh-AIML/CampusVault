@@ -72,6 +72,26 @@ Database (`SELECT 1`), Redis (`PING`), Ollama (reachable and the configured mode
 **Why does CI skip some tests?**
 Tests marked `integration` need Postgres, Redis, Ollama and SearXNG. CI runs lint and all unit tests; integration tests run on my machine where the services exist.
 
+## Phase 9: shipping (Docker and CI)
+
+**How is the app packaged?**
+One backend image runs three roles: the API (uvicorn), the ingestion worker (arq) and a one-shot `migrate` job (`alembic upgrade head`). It is a multi-stage build: a builder installs exactly the locked dependencies with `uv sync --locked --no-dev`, then only the virtualenv and code are copied into a slim Python image with Tesseract for OCR. It runs as a non-root user. The frontend is built with Node and served by nginx, which also proxies `/api` to the API.
+
+**Why are the app services behind a compose profile?**
+`docker compose up -d` must keep starting only Postgres, Redis, SearXNG and Chroma, because on my laptop the API runs natively on the GPU. `--profile app` adds the API, worker and web for a Linux GPU host or a demo. Ollama always stays on the host and containers reach it through `host.docker.internal`.
+
+**Why not run migrations when the API starts?**
+Schema changes should be deliberate and visible. With several API replicas, auto-migration on start can race. So `migrate` is a separate command you run once after pulling new code.
+
+**Why does nginx turn off buffering for `/api`?**
+Chat answers stream as Server-Sent Events. With buffering on, nginx would collect the tokens and send them in one block at the end, so the user would see nothing until the answer is finished. `proxy_buffering off` and a long read timeout pass tokens through as they arrive.
+
+**Why is the container image CPU-only by default, and what does that cost?**
+GitHub Actions and most demo machines have no GPU, and the CPU PyTorch wheel is far smaller. The cost is speed: reranking 20 passages on a CPU takes about 18 s. A build argument swaps in the CUDA wheel, and a GPU override file reserves the GPU for the API on a Linux or WSL2 host.
+
+**What does CI check?**
+Lint, the isolation tests as their own named step (they guard the privacy invariants), a retrieval-eval smoke step (metric maths and the golden set validated against the corpus, with no model download), the full non-integration test suite, the frontend lint/test/build, and a Docker build of both images when their files change.
+
 ## Numbers to quote (only after they exist in EVALUATION.md)
 | Claim | Value | EVALUATION.md row |
 |---|---|---|

@@ -168,3 +168,14 @@ Format: Status · Decision · Why · Consequences. Do not edit an accepted ADR t
   - **Answer guards:** a refusal from the answering LLM is held back (not streamed) and handed to the agent. A question naming a year that no retrieved passage mentions is treated as unanswerable. `PROMPT_VERSION` is bumped whenever prompts or answering logic change, so stale cached answers expire.
 - **Why:** Keeps the fixed-graph design (ADR-002) while letting the model choose among a few safe actions; the only outbound data stays a short, scrubbed query the user has seen.
 - **Consequences / known limits:** The 8B model can still answer a question from a related but wrong passage (live example: "latest UGC regulations in 2026" answered with the 2009 anti-ragging regulation cited in a 2026 policy); the year guard catches only years absent from the passages. Phase 7 measures faithfulness with RAGAS. Snippet-only web answers can be thin.
+
+## ADR-027: Docker packaging: one backend image, app services behind a compose profile
+- **Status:** Accepted (2026-12-22)
+- **Decision:**
+  - `backend/Dockerfile` builds one image (multi-stage, `python:3.12-slim`, `uv sync --locked --no-dev`, Tesseract, non-root) used by three services: `api` (uvicorn), `worker` (arq) and `migrate` (`alembic upgrade head`, a one-shot run by hand, never on API start).
+  - CPU PyTorch by default, as the lock file resolves it on Linux. `TORCH_VARIANT=cu130` swaps in the CUDA wheel of the same version; `docker-compose.gpu.yml` uses it and reserves a GPU for the api only.
+  - `migrate`, `api`, `worker` and `web` sit under the compose profile `app`, so `docker compose up -d` still starts only the infra used in daily development. Ollama stays native and is reached at `host.docker.internal:11434`.
+  - `web` is the built frontend behind nginx, which proxies `/api` to the api with buffering off for SSE.
+  - Uploads and BM25 indexes live on a shared `app_data` volume; model weights on a `hf_cache` volume.
+- **Why:** The laptop workflow (native API on the GPU, ADR-020/021) must not change, while a reviewer or a Linux GPU host can start the whole stack with one command. Running migrations explicitly keeps schema changes deliberate and avoids several replicas racing on start.
+- **Consequences:** On CPU, reranking 20 passages takes about 18 s, so the CPU image is for demos; real use needs the GPU override. The CUDA image is about 5 GB larger and is not built in CI.

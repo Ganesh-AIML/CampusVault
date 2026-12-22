@@ -1,0 +1,15 @@
+# Build context for backend/Dockerfile is the repo root (it needs backend/ and corpus/).
+# Allow-list: everything is excluded unless re-included below.
+*
+!backend/
+!corpus/
+
+# never in an image: secrets, local venvs, caches, data, eval run artefacts
+**/.env
+**/.env.*
+backend/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.ruff_cache/
+backend/eval/reports/
