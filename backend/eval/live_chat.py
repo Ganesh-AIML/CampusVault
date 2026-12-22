@@ -108,7 +108,9 @@ class LiveChat:
         retriever = self.runtime.deps.retriever
         inner = retriever.retrieve
 
-        async def timed_retrieve(db: Any, user: Any, query: str, cfg: Any = None) -> Any:
+        async def timed_retrieve(
+            db: Any, user: Any, query: str, cfg: Any = None, project_id: Any = None
+        ) -> Any:
             from dataclasses import replace
 
             from app.retrieval.retriever import RetrievalConfig
@@ -118,7 +120,7 @@ class LiveChat:
                 cfg = replace(cfg, top_n=self.top_n)
             t = time.perf_counter()
             try:
-                return await inner(db, user, query, cfg)
+                return await inner(db, user, query, cfg, project_id)
             finally:
                 self._retrieval_ms.append((time.perf_counter() - t) * 1000)
 

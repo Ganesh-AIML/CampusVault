@@ -215,6 +215,7 @@ def score_items(
     doc_format: dict[str, str],
     doc_owner: dict[str, str | None],
     search: Callable[[dict[str, Any]], list[Ranked]],
+    k: int = 5,
 ) -> dict[str, Any]:
     rows, details, latencies = [], [], []
     by_style: dict[str, list[dict[str, float]]] = defaultdict(list)
@@ -229,7 +230,7 @@ def score_items(
             continue
         targets = [Target(r["doc"], r["section"], r["grade"]) for r in item["relevant"]]
         ranked_hits = [hits_for_chunk(r.doc, r.sections, targets) for r in ranked]
-        s = score_ranking(ranked_hits, targets, k=5, k_rank=10)
+        s = score_ranking(ranked_hits, targets, k=k, k_rank=10)
         rows.append(s)
         by_style[item.get("style", "?")].append(s)
         main_doc = next(r["doc"] for r in item["relevant"] if r["grade"] == 2)
@@ -294,7 +295,10 @@ def evaluate(pipeline: Pipeline, args: argparse.Namespace) -> dict[str, Any]:
 # ---- live pipelines: the real retriever over the ingested dev stack ------------------------
 
 SECTION_NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\.?\s")
-LIVE_NAMES = ["dense", "hybrid", "rerank", "full", "dense_rerank", "full_pool40"]
+LIVE_NAMES = [
+    "dense", "hybrid", "rerank", "full", "dense_rerank", "full_pool40",
+    "effort_low", "effort_medium", "effort_high",
+]  # fmt: skip
 
 
 def live_configs() -> dict[str, tuple[str, Any]]:
@@ -322,11 +326,23 @@ def live_configs() -> dict[str, tuple[str, Any]]:
             "dense only + rerank + parent expansion (no BM25)",
             RetrievalConfig(sparse=False, top_n=10),
         ),
+        # ADR-025 effort levels, exactly as the chat graph configures them; scored at
+        # k = passages the LLM receives (3 / 5 / 8)
+        **{
+            f"effort_{level}": (f"effort {level}: fused top {c.fused_k}, {c.top_n} to the LLM", c)
+            for level, c in effort_configs().items()
+        },
         "full_pool40": (
             "full, reranking the fused top 40 instead of 20",
             RetrievalConfig(top_n=10, fused_k=40),
         ),
     }
+
+
+def effort_configs() -> dict[str, Any]:
+    from app.agent.graph import EFFORT_RETRIEVAL
+
+    return EFFORT_RETRIEVAL
 
 
 def section_of(heading_path: str) -> tuple[str, ...]:
@@ -397,9 +413,11 @@ async def _evaluate_live(names: list[str], args: argparse.Namespace) -> list[dic
                         Ranked(stems.get(p.document_id, "?"), section_of(p.heading), p.page)
                         for p in passages
                     ]
+                k = cfg.top_n if name.startswith("effort_") else 5
                 scores = score_items(
-                    golden, doc_format, doc_owner, lambda it, r=results: r[it["id"]]
+                    golden, doc_format, doc_owner, lambda it, r=results: r[it["id"]], k=k
                 )
+                scores["k"] = k
                 scores["retrieval_ms_p50"] = round(statistics.median(timings), 1)
                 scores["retrieval_ms_p95"] = round(statistics.quantiles(timings, n=20)[18], 1)
                 reports.append(
@@ -424,12 +442,12 @@ async def _evaluate_live(names: list[str], args: argparse.Namespace) -> list[dic
 
 
 def markdown_row(r: dict[str, Any]) -> str:
-    o = r["overall"]
+    o, k = r["overall"], r.get("k", 5)
     cells = [
         r["date"],
-        f"{r['pipeline']}: {r['description']}",
-        f"{o['recall@5']:.3f}",
-        f"{o['precision@5']:.3f}",
+        f"{r['pipeline']}: {r['description']}" + (f" (scored at k={k})" if k != 5 else ""),
+        f"{o[f'recall@{k}']:.3f}",
+        f"{o[f'precision@{k}']:.3f}",
         f"{o['mrr@10']:.3f}",
         f"{o['ndcg@10']:.3f}",
         f"{r['retrieval_ms_p50']}",
@@ -465,10 +483,11 @@ def main() -> int:
             f"\n== {report['pipeline']}: scored {report['items_scored']} of "
             f"{report['items_total']}, isolation leaks {report['isolation_leaks']}"
         )
+        kk = report.get("k", 5)
         for group in ("by_style", "by_format"):
-            for k, v in report[group].items():
+            for name, v in report[group].items():
                 print(
-                    f"  {group[3:]:6} {k:12} n={v['n']:3} recall@5={v['recall@5']:.3f} "
+                    f"  {group[3:]:6} {name:12} n={v['n']:3} recall@{kk}={v[f'recall@{kk}']:.3f} "
                     f"mrr@10={v['mrr@10']:.3f}"
                 )
         print(f"report: {out}")
