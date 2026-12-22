@@ -89,6 +89,13 @@ Fill these in as they come to exist. `uv` is installed with pip into `%APPDATA%\
 docker compose up -d
 docker compose ps                     # all four should be "healthy"
 
+# full stack in Docker (profile "app"; Linux GPU host or demo; see docs/DEPLOY.md)
+docker compose --profile app build
+docker compose --profile app run --rm migrate          # alembic upgrade head, one-shot
+docker compose --profile app up -d                     # api :8000, worker, web :3000
+docker compose --profile app exec api python -m scripts.seed_users
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile app up -d   # NVIDIA GPU
+
 # backend (run everything below from backend/)
 cd backend
 uv sync                               # install from uv.lock (CUDA PyTorch on Windows)
