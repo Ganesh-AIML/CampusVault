@@ -72,12 +72,27 @@ Script: `uv run python -m eval.run_router` on `backend/eval/datasets/router.json
 |---|---|---|---|---|---|---|
 | 2026-11-23 | initial set | 0.969 | 0.929 | 1.000 | 1.000 | `router_20261123T163202Z.json` |
 | 2026-11-23 | + "which documents do I have", "list my uploaded files" as question examples (added after the live smoke test routed that question to small talk) | 0.938 | 0.929 | 1.000 | 0.875 | `router_20261123T164835Z.json` |
+| 2026-11-24 | + similarity may pick summarise only when the message has a summary word (fix after golden question g-005 was summarised instead of answered in a live run, ADR-029) | 0.969 | 1.000 | 1.000 | 0.875 | `router_20261124T164143Z.json` |
 
-The second run's extra miss sends a summary request to the question path, which still answers from the documents; no question was routed to small talk (the costly error: no retrieval) in either run.
+The second run's extra miss sends a summary request to the question path, which still answers from the documents; no question was routed to small talk (the costly error: no retrieval) in either run. Since 2026-11-24 the script also routes the 80 golden questions, which must all stay on the question path: 80/80. The one held-out miss left ("what does the mentor mentee guidelines document cover overall") has no summary word and is answered from the documents instead.
+
+### Effort levels (ADR-025, ADR-028)
+Script: `uv run python -m eval.run_retrieval --pipeline effort_low effort_medium effort_high` (the chat graph's own `EFFORT_RETRIEVAL` configs; live retriever, 60 scored golden items). Each level is scored at k = the number of passages it gives the LLM. Commit 51d4469, report `retrieval_effort_*_20261222T074618Z.json`. Retrieval time is not reported here: the GPU was shared with a RAGAS judge during this run (see Latency).
+
+| Date | Effort | Reranker sees | Passages to the LLM | Recall@k | Precision@k | MRR@10 | NDCG@10 |
+|---|---|---|---|---|---|---|---|
+| 2026-12-22 | Low | fused top 20 | 3 | 0.844 | 0.433 | 0.908 | 0.858 |
+| 2026-12-22 | Medium (default) | fused top 20 | 5 | 0.883 | 0.277 | 0.912 | 0.874 |
+| 2026-12-22 | High | fused top 40 | 8 | 0.942 | 0.188 | 0.903 | 0.881 |
+
+Medium reproduces the ADR-023 row from 2026-11-23 (Recall@5 0.883). High finds the answering section for about 3 more of the 60 questions than Medium, at the cost of a longer prompt.
 
 ### RAGAS
 | Date | Pipeline | Judge | Faithfulness | Answer relevancy | Context precision | Context recall |
 |---|---|---|---|---|---|---|
+| 2026-12-22 | Live graph, hybrid + rerank, top 5 passages to the LLM (= medium effort); qwen3:8b answers | qwen3:8b, local (ADR-030) | 0.893 | 0.895 | 0.925 | 0.970 |
+
+Run: `eval.run_ragas generate --top-n 5` then `judge --judge ollama`, backend as of 12:32 IST 2026-12-22 (before the Phase 8 merge; retrieval and answering unchanged by it except effort). 60 answerable golden questions: 50 answered from the KB (answer rate 0.833), 10 not answered from the KB (no cited answer); the four metrics are the mean over the 50 answered items. Reports: `ragas_answers_20261222T070259Z.json`, `ragas_scores_20261222T070259Z_ollama_qwen3-8b.json`. The judge is the answering model itself, so the scores lean optimistic (self-preference); read them as a baseline for comparing configurations, not as absolute quality.
 
 ### Latency
 | Date | Path | p50 (ms) | p95 (ms) |
@@ -86,3 +101,8 @@ The second run's extra miss sends a summary request to the question path, which 
 ### Vector store
 | Date | Store | Index size | Query p50 (ms) | Query p95 (ms) |
 |---|---|---|---|---|
+| 2026-11-24 | Chroma 1.5.9 server (HNSW, cosine), queried over HTTP; 623 BGE-M3 vectors (all KB collections) | 67.9 MB (whole /data dir, includes texts, metadata, test DB) | 12.1 | 24.7 |
+| 2026-11-24 | FAISS IndexFlatIP (exact), in-process, same vectors | 2.6 MB | 0.1 | 0.1 |
+| 2026-11-24 | FAISS IndexHNSWFlat (M 32, efSearch 64), in-process | 2.7 MB | 0.1 | 0.2 |
+
+Script: `uv run python -m eval.bench_vector_store` (80 golden questions as queries, each searching the global collection plus the asker's private one, top 20 each; report `vector_store_20261124T164352Z.json`). Top-20 results agree with exact search: recall@20 1.000 for Chroma and FAISS flat, 0.9997 for FAISS HNSW. At this corpus size the store is not the bottleneck: Chroma's 12 ms is mostly the HTTP round trip, next to about 280 ms for reranking and several seconds for the LLM. Chroma stays (ADR-021: one server shared by the API and the worker, metadata filters, deletes by document); FAISS would need its own persistence, locking and id mapping.

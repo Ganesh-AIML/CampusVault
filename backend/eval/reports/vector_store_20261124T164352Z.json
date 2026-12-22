@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-24",
+  "vectors": {
+    "kb_user_f18415faea114a3ebf06bc8acb06eb84": 52,
+    "kb_global": 472,
+    "kb_user_e34eaefa03f943a1ad9dc67b3948adfa": 44,
+    "kb_user_81456c7320ad45cbac5e4613a34e72c8": 55
+  },
+  "dim": 1024,
+  "queries": 80,
+  "k": 20,
+  "scale": 0,
+  "noise": null,
+  "faiss_build_s": 1.14,
+  "results": {
+    "faiss_flat": {
+      "n": 80,
+      "p50": 0.1,
+      "p95": 0.1,
+      "recall@20_vs_exact": 1.0,
+      "index_bytes": 2551988
+    },
+    "chroma": {
+      "n": 80,
+      "p50": 12.1,
+      "p95": 24.7,
+      "recall@20_vs_exact": 1.0,
+      "index_bytes": 67869288
+    },
+    "faiss_hnsw": {
+      "n": 80,
+      "p50": 0.1,
+      "p95": 0.2,
+      "recall@20_vs_exact": 0.9997,
+      "index_bytes": 2720956
+    }
+  }
+}

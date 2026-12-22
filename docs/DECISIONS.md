@@ -191,3 +191,12 @@ Format: Status · Decision · Why · Consequences. Do not edit an accepted ADR t
   - **Admin users:** "disabled" is the existing `users.is_active` column. New accounts and password resets get a random `token_urlsafe(12)` password, returned once and stored as an Argon2id hash. Stats come from `documents` and `query_log` counts only (last 7 days for queries).
 - **Why:** One scope type keeps the isolation rule in one place instead of `owner_id is None` checks spread over the code, which is how a third scope could leak.
 - **Consequences:** `PROMPT_VERSION` is `p5`. The effort levels' latency and recall still have to be measured with `eval/run_retrieval.py` before the numbers are quoted.
+
+## ADR-030: RAGAS judge is the local qwen3:8b; Gemini stays supported
+- **Status:** Accepted (2026-12-22), Ganesh's choice
+- **Decision:**
+  - `eval/run_ragas.py judge --judge ollama` grades answers with the same local qwen3:8b through Ollama's OpenAI-compatible endpoint, with thinking off (`reasoning_effort="none"`), temperature 0 and `max_tokens` 8192. Embeddings for answer relevancy use the app's BGE-M3.
+  - `--judge gemini` still works (key from the environment, rate-limited by `--rpm`), as ADR-003 allows for the synthetic corpus.
+  - Generation and judging are separate steps: `generate` saves answers and contexts to a report, `judge` scores that report with per-item saves, so a run can resume and the same answers can be judged by another model later.
+- **Why:** No API key or quota is needed, and nothing leaves the machine, not even sample data. It is fully reproducible on the laptop.
+- **Consequences:** A model grading its own answers is biased in its favour (self-preference), and an 8B judge is less reliable than a large one. The scores are reported as "judged by qwen3:8b" and are best used to compare configurations, not as absolute quality. One item needs about 11 judge calls (about 2.5 min on the 6 GB GPU).
