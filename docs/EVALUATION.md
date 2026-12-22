@@ -107,8 +107,29 @@ Medium reproduces the ADR-023 row from 2026-11-23 (Recall@5 0.883). High finds t
 Run: `eval.run_ragas generate --top-n 5` then `judge --judge ollama`, backend as of 12:32 IST 2026-12-22 (before the Phase 8 merge; retrieval and answering unchanged by it except effort). 60 answerable golden questions: 50 answered from the KB (answer rate 0.833), 10 not answered from the KB (no cited answer); the four metrics are the mean over the 50 answered items. Reports: `ragas_answers_20261222T070259Z.json`, `ragas_scores_20261222T070259Z_ollama_qwen3-8b.json`. The judge is the answering model itself, so the scores lean optimistic (self-preference); read them as a baseline for comparing configurations, not as absolute quality.
 
 ### Latency
+Script: `uv run python -m eval.run_latency` (live graph in-process, all 80 golden questions with their follow-up history, then the 50 answered ones repeated for cache hits; web search stubbed so nothing leaves the machine). RTX 4050 6 GB, qwen3:8b, top 5 passages (medium effort), num_ctx 8192. "First token" is from the question arriving to the first answer token; "No KB answer" ends at the refusal or the web-permission prompt.
+
 | Date | Path | p50 (ms) | p95 (ms) |
 |---|---|---|---|
+| 2026-12-22 | Cache hit, total (n=49) | 206.2 | 1794.0 |
+| 2026-12-22 | KB answer: retrieval (n=50) | 549.5 | 3354.2 |
+| 2026-12-22 | KB answer: first token (n=50) | 1944.3 | 8743.5 |
+| 2026-12-22 | KB answer: total (n=50) | 6652.3 | 13746.1 |
+| 2026-12-22 | No KB answer: to refusal or permission prompt (n=30) | 3104.9 | 8331.0 |
+
+Final run above: commit ff5e92b (query embedder on the CPU by default, ADR-029), report `latency_20261222T090420Z.json`; prompt 989 tokens p50, prompt evaluation 857 ms p50; Ollama placed qwen3:8b 63% on the GPU. The p95 rows include the first questions after a cold start and the follow-ups that need the condense step.
+
+Before tuning (2026-11-24, commit ea4bc95, embedder on the GPU, report `latency_20261124T170459Z.json`, same 80 questions): cache hit 103.8 / 3465.1, retrieval 338.0 / 466.6, first token 6199.2 / 10628.9, total 10103.7 / 22611.0, no KB answer 4822.8 / 6168.8 (p50 / p95 ms). Prompt evaluation took 3371.7 ms p50 for a 989-token prompt (857 ms after tuning) because Windows had paged part of the LLM's GPU memory into system RAM.
+
+**GPU memory experiment** (2026-12-22, commit 9be6332, `eval.run_latency --limit 30`, fresh model load each time; GPU memory from the Windows `GPU Process Memory` counters, maximum during the run):
+
+| Config | Prompt eval p50 (ms) | Retrieval p50 (ms) | First token p50 / p95 (ms) | Total p50 / p95 (ms) | LLM GPU memory: dedicated / shared (MB) | API process GPU (MB) |
+|---|---|---|---|---|---|---|
+| E0: defaults (embedder and reranker on GPU) | 6526.1 | 422.6 | 7511.4 / 9565.9 | 12188.5 / 23222.4 | 4137 / 2870 | 2761 |
+| E1: `EMBED_DEVICE=cpu` (chosen) | 809.4 | 527.5 | 1679.9 / 3380.8 | 5055.7 / 10041.2 | 4137 / 1962 | 1645 |
+| E2: E1 + `LLM_NUM_CTX=4096` | 730.2 | 406.0 | 1451.8 / 2877.9 | 4265.4 / 8459.1 | 4154 / 1618 | 1645 |
+
+Reports `latency_20261222T084450Z.json` (E0), `...084913Z.json` (E1), `...085303Z.json` (E2); 26 of the 30 questions answered from the KB in each. E2 is a little faster but a 4096 context cannot hold high effort's passages (up to 16,000 characters) with the prompt, so E1 is the default (ADR-029).
 
 ### Vector store
 | Date | Store | Index size | Query p50 (ms) | Query p95 (ms) |

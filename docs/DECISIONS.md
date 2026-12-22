@@ -192,6 +192,18 @@ Format: Status · Decision · Why · Consequences. Do not edit an accepted ADR t
 - **Why:** One scope type keeps the isolation rule in one place instead of `owner_id is None` checks spread over the code, which is how a third scope could leak.
 - **Consequences:** `PROMPT_VERSION` is `p5`. The effort levels' latency and recall still have to be measured with `eval/run_retrieval.py` before the numbers are quoted.
 
+## ADR-029: Phase 7 tuning: summary word for the router, query embedder on the CPU, chunk size and k kept
+- **Status:** Accepted (2026-12-22)
+- **Decision:**
+  - **Router:** the embedding router may pick `summarise` only when the message contains a summary word (summary, sum up, overview, tl;dr, gist, key points, recap ...); otherwise it is a `question`. Golden item g-005 (a question about reporting an internship PPO to the T&P Cell) was routed to a full-document summary that took about 69 s.
+  - **GPU memory:** the API embeds queries on the CPU by default (`EMBED_DEVICE=cpu`); the reranker stays on the GPU (`ML_DEVICE`), the ingestion worker already embeds on the CPU (ADR-021). `LLM_NUM_GPU` (Ollama `num_gpu`, layers on the GPU) is available but unset, so Ollama still chooses the split. `LLM_NUM_CTX` stays 8192.
+  - **Chunk size** stays 300 tokens with 50 overlap; **k** (passages to the LLM) stays effort-dependent, 5 at medium (ADR-028).
+- **Why:**
+  - On Windows, when the 6 GB card runs out, the driver pages GPU memory to system RAM instead of failing. With BGE-M3 and the reranker loaded first, qwen3:8b had 2.9 GB of its GPU allocation in shared memory and prompt evaluation took 6.5 s (p50). Moving only the query embedder to the CPU cut shared memory to 2.0 GB and first-token p50 from 7.5 s to 1.7 s, for about 0.1 s more retrieval (EVALUATION.md, Latency).
+  - A 4096 context was slightly faster still, but high effort sends up to 16,000 characters of passages, which does not fit with the prompt and history.
+  - 300 and 500-token chunks rank the same on the sample corpus (most sections are shorter than 300 tokens); 150 loses recall. Higher k trades precision for recall (EVALUATION.md, Effort levels), which is what the effort setting exposes.
+- **Consequences:** Ollama still keeps about a third of qwen3:8b on the CPU on this card, so answers are not as fast as on an 8 GB GPU. A machine with more VRAM can set `EMBED_DEVICE=cuda`. Router recall for real summary requests depends on the word list.
+
 ## ADR-030: RAGAS judge is the local qwen3:8b; Gemini stays supported
 - **Status:** Accepted (2026-12-22), Ganesh's choice
 - **Decision:**

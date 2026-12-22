@@ -57,9 +57,9 @@ Tick items as they are completed (wired into the live path and tested). One phas
 
 ## Phase 7: Evaluation and optimisation
 - [x] RAGAS (faithfulness, answer relevancy, context precision, context recall) on the sample corpus (judge: local qwen3:8b, Ganesh's choice; Gemini supported)
-- [ ] Latency p50/p95: cache hit, retrieval, first token, total
+- [x] Latency p50/p95: cache hit, retrieval, first token, total (before and after GPU memory tuning)
 - [x] FAISS vs Chroma benchmark (623 real and 50k synthetic vectors)
-- [ ] Tune chunk size, k, gate threshold; record before/after
+- [x] Tune chunk size, k, gate threshold; record before/after (ADR-024, ADR-029)
 
 ## Phase 8: Frontend (UI spec: PRD "UI requirements"; ADR-025)
 - [x] Design research: current AI chat UIs (Gemini, Claude, ChatGPT, Perplexity); pick components and tokens
