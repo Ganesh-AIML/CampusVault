@@ -55,6 +55,18 @@ Reading the table:
 - Parent expansion does not change these retrieval metrics because most sections fit in one chunk; it is kept for answer quality (whole sections as context), to be measured with RAGAS.
 - Weak spots left: follow-up questions (need the condense step, Phase 5) and multi-part questions (Recall@5 0.833).
 
+
+### Chunk size
+Script: `uv run python -m eval.run_retrieval --pipeline chunks150 chunks300 chunks500` (2026-12-22, commit 9be6332). In-memory copy of the full pipeline (hybrid, rerank top 20, best chunk per section) over chunks cut by the app's own loader and chunker; overlap is one sixth of the chunk size (the live setting is 300 / 50). Reports `retrieval_chunks{150,300,500}_20261222T083633Z.json`.
+
+| Chunk size (tokens) | Chunks | Recall@5 | Precision@5 | MRR@10 | NDCG@10 | Retrieval p50 (ms) |
+|---|---|---|---|---|---|---|
+| 150 | 736 | 0.858 | 0.270 | 0.913 | 0.880 | 246.1 |
+| 300 (live) | 623 | 0.867 | 0.273 | 0.911 | 0.880 | 292.5 |
+| 500 | 609 | 0.867 | 0.273 | 0.911 | 0.880 | 349.4 |
+
+Chunks follow section boundaries first, and most sections of the sample corpus are shorter than 300 tokens, so 300 and 500 produce almost the same chunks and the same ranking; 150 splits sections and loses a little recall. 300 stays (ADR-029). Caveat: in this in-process run two scanned PDFs (`ese-circular-nov-dec-2026`, `holiday-list-2026`) yielded no text, so their questions miss in all three rows alike; the comparison between sizes is still fair, but these absolute numbers are not the live ones above.
+
 ### Answerability gate
 Script: `uv run python -m eval.run_gate` (live retriever, ADR-023 config, top 5; 60 answerable vs 20 not: 12 unanswerable + 8 isolation probes asked by a non-owner). Leave-one-out cross-validation: each item is scored by a rule fitted on the other 79. Report: `backend/eval/reports/gate_20261123T154843Z.json`. Questions are used as written (follow-ups not condensed), so follow-up items count against recall here.
 
@@ -104,5 +116,10 @@ Run: `eval.run_ragas generate --top-n 5` then `judge --judge ollama`, backend as
 | 2026-11-24 | Chroma 1.5.9 server (HNSW, cosine), queried over HTTP; 623 BGE-M3 vectors (all KB collections) | 67.9 MB (whole /data dir, includes texts, metadata, test DB) | 12.1 | 24.7 |
 | 2026-11-24 | FAISS IndexFlatIP (exact), in-process, same vectors | 2.6 MB | 0.1 | 0.1 |
 | 2026-11-24 | FAISS IndexHNSWFlat (M 32, efSearch 64), in-process | 2.7 MB | 0.1 | 0.2 |
+| 2026-12-22 | Chroma, 50,472 vectors (real + 50,000 synthetic) | 355.7 MB | 34.0 | 96.8 |
+| 2026-12-22 | FAISS flat, same 50,472 vectors | 206.7 MB | 13.9 | 21.2 |
+| 2026-12-22 | FAISS HNSW (M 32, efSearch 64), same vectors | 220.5 MB | 0.4 | 1.1 |
 
 Script: `uv run python -m eval.bench_vector_store` (80 golden questions as queries, each searching the global collection plus the asker's private one, top 20 each; report `vector_store_20261124T164352Z.json`). Top-20 results agree with exact search: recall@20 1.000 for Chroma and FAISS flat, 0.9997 for FAISS HNSW. At this corpus size the store is not the bottleneck: Chroma's 12 ms is mostly the HTTP round trip, next to about 280 ms for reranking and several seconds for the LLM. Chroma stays (ADR-021: one server shared by the API and the worker, metadata filters, deletes by document); FAISS would need its own persistence, locking and id mapping.
+
+At scale (`--scale 50000 --noise 0.02`, commit 0011efc, report `vector_store_20261222T083257Z.json`): 50,000 synthetic vectors are real chunk vectors plus Gaussian noise (std 0.02), added to the global scope; FAISS build time 15.7 s. Recall@20 against exact search: FAISS flat 1.000, FAISS HNSW 0.743, Chroma 0.430 (default HNSW settings). The noisy copies sit very close to their originals, so the true top 20 is full of near ties, which is a hard case for approximate search; treat these recalls as a stress test, not the real corpus. What it does show: past tens of thousands of vectors, exact search costs about 14 ms in-process, Chroma's default index trades recall for speed, and raising the HNSW search width (efSearch) would be the first tuning step at that size.

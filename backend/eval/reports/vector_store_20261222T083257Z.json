@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-22",
+  "vectors": {
+    "bench_scale_tmp": 50472
+  },
+  "dim": 1024,
+  "queries": 80,
+  "k": 20,
+  "scale": 50000,
+  "noise": 0.02,
+  "faiss_build_s": 15.69,
+  "results": {
+    "faiss_flat": {
+      "n": 80,
+      "p50": 13.9,
+      "p95": 21.2,
+      "recall@20_vs_exact": 1.0,
+      "index_bytes": 206733357
+    },
+    "chroma": {
+      "n": 80,
+      "p50": 34.0,
+      "p95": 96.8,
+      "recall@20_vs_exact": 0.43,
+      "index_bytes": 355672722
+    },
+    "faiss_hnsw": {
+      "n": 80,
+      "p50": 0.4,
+      "p95": 1.1,
+      "recall@20_vs_exact": 0.7431,
+      "index_bytes": 220474562
+    }
+  }
+}

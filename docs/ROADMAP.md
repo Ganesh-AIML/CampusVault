@@ -56,20 +56,20 @@ Tick items as they are completed (wired into the live path and tested). One phas
 - [x] Long-term user preferences (LangGraph Store)
 
 ## Phase 7: Evaluation and optimisation
-- [ ] RAGAS (faithfulness, answer relevancy, context precision, context recall) with Gemini judge on sample corpus
+- [x] RAGAS (faithfulness, answer relevancy, context precision, context recall) on the sample corpus (judge: local qwen3:8b, Ganesh's choice; Gemini supported)
 - [ ] Latency p50/p95: cache hit, retrieval, first token, total
-- [ ] FAISS vs Chroma benchmark
+- [x] FAISS vs Chroma benchmark (623 real and 50k synthetic vectors)
 - [ ] Tune chunk size, k, gate threshold; record before/after
 
 ## Phase 8: Frontend (UI spec: PRD "UI requirements"; ADR-025)
-- [ ] Design research: current AI chat UIs (Gemini, Claude, ChatGPT, Perplexity); pick components and tokens
-- [ ] Backend for projects: `projects` table, `threads.project_id`, `documents.project_id`, project KB scope, API, isolation tests
-- [ ] Backend for effort: `effort` on `POST /threads/{id}/messages` (low / medium / high), measured with run_retrieval
-- [ ] Layout: fixed sidebar (New chat, New project + projects, Conversations) with fixed profile and settings at the bottom
-- [ ] Login, chat with streaming and source chips (🌐 / 🔒 / 🔎 / project), send and stop buttons
-- [ ] Input "+" drawer: upload files, effort slider
-- [ ] Permission prompt; settings page (revoke "Always allow")
-- [ ] My documents page with status; admin pages (global docs, users, stats, web switch)
+- [x] Design research: current AI chat UIs (Gemini, Claude, ChatGPT, Perplexity); pick components and tokens
+- [x] Backend for projects: `projects` table, `threads.project_id`, `documents.project_id`, project KB scope, API, isolation tests
+- [x] Backend for effort: `effort` on `POST /threads/{id}/messages` (low / medium / high), measured with run_retrieval
+- [x] Layout: fixed sidebar (New chat, New project + projects, Conversations) with fixed profile and settings at the bottom
+- [x] Login, chat with streaming and source chips (🌐 / 🔒 / 🔎 / project), send and stop buttons
+- [x] Input "+" drawer: upload files, effort slider
+- [x] Permission prompt; settings page (revoke "Always allow")
+- [x] My documents page with status; admin pages (global docs, users, stats, web switch)
 
 ## Phase 9: Ship
 - [x] Full Docker Compose (API, worker, Postgres, Redis, SearXNG; Ollama native)

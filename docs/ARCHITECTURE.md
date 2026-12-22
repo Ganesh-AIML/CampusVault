@@ -15,38 +15,44 @@
 
 ## 2. Question flow
 
+Node order as wired in `backend/app/agent/graph.py` (LangGraph `StateGraph`).
+
 ```
-Question (+ JWT → user_id, thread_id)
+Question (+ JWT → user_id; thread row → project_id; effort low/medium/high)
   │
-① Cache lookup (Redis)                      hit ──► stream cached answer
-  │ miss                                    key = user_id + normalised query
-  │                                               + KB versions + model
-② Router (embedding similarity, no LLM)  ──► small_talk ──► direct LLM reply
-  │                                      ──► summarise  ──► map-reduce over doc
+① Condense (LLM, only if the thread has history) → standalone question
+  │
+② Router (embedding similarity, no LLM)
+     remember   ──► save preference (Postgres Store) ──► reply
+     small_talk ──► direct LLM reply
+     summarise  ──► map-reduce over one document (needs a summary word, ADR-029)
   │ question
-③ Condense (LLM, only if thread has history) → standalone question
-  │
-④ Hybrid retrieval, in parallel:
-     Global KB  ∥ Private KB(user_id)
+③ Cache lookup (Redis)                         hit ──► cached answer
+  │ miss                                       key = user_id + normalised query + model
+  │                                                  + readable KB versions + prefs + effort + prompt version
+④ Hybrid retrieval over the readable scopes:
+     Global KB ∥ Private KB(user_id) ∥ Project KB (if the chat is in a project)
        × BM25 (bm25s) ∥ Dense (BGE-M3 → Chroma)
-     → Reciprocal Rank Fusion (k=60) → top 20
-     → Cross-encoder rerank → top 5 → expand to parent sections
-  │
-⑤ Answerability gate (scikit-learn on rerank features)
-  ├─ answerable ──► ⑥ Generate (local LLM, cite [KB, doc, page]) ──► stream
+     → Reciprocal Rank Fusion (k=60) → top 20 (40 at high effort)
+     → Cross-encoder rerank → top 3 / 5 / 8 by effort → expand to parent sections
+   + Answerability gate (logistic regression on rerank features)
+  ├─ answerable ──► ⑤ Generate (local LLM, cites [KB, doc, page]) ──► stream
+  │                   (a held-back refusal goes to the agent instead)
   └─ not answerable
         │
-      ⑦ Agent node (LLM + tools, function calling)
-        │  LLM calls web_search(query="…")
-        │  PII scrub → permission check
-        │     admin switch off   → refuse
-        │     user mode=always   → search
-        │     user mode=ask      → interrupt() → client shows
-        │                          [Always allow] [Allow once] [Deny]
-        ├─ allowed → SearXNG → fetch + chunk + rerank → Generate [🔎 Web]
-        └─ denied  → "I couldn't find this in your documents."
+      ⑥ Agent node (LLM + tools, function calling)
+        ├─ list_my_documents  → list the readable documents
+        ├─ summarize_document → ② summarise
+        ├─ web_search(query)  → PII scrub → permission check
+        │     admin switch off → refuse
+        │     user mode=always → search
+        │     user mode=ask    → interrupt() → client shows
+        │                        [Always allow] [Allow once] [Deny]
+        │   allowed → SearXNG snippets → local rerank → web answer [Web]
+        │   denied  → refuse
+        └─ no tool → "I couldn't find this in your documents."
   │
-⑧ Save: message + sources (Postgres), checkpoint (LangGraph), cache (not for web answers),
+⑦ Finalize: message + sources (Postgres), checkpoint (LangGraph), cache (not for web answers),
         query log (no content)
 ```
 
