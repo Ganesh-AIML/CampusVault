@@ -17,14 +17,15 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import StreamingResponse
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.agent.graph import new_turn
 from app.agent.runtime import get_runtime
 from app.api.deps import DbSession, FacultyUser
 from app.core.errors import ApiError, not_found
 from app.core.logging import get_logger, log_event
-from app.db.models import Message, QueryLog, Thread
+from app.db.models import Message, Project, QueryLog, Thread
+from app.services.projects import get_project
 
 router = APIRouter(tags=["chat"])
 log = get_logger("chat")
@@ -41,18 +42,21 @@ LOG_ROUTE = {
 
 class ThreadIn(BaseModel):
     title: str | None = Field(default=None, max_length=200)
+    project_id: uuid.UUID | None = None
 
 
 class ThreadOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     title: str
+    project_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
 
 
 class MessageIn(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
+    effort: Literal["low", "medium", "high"] = "medium"  # ADR-025
 
 
 class MessageOut(BaseModel):
@@ -75,17 +79,30 @@ async def owned_thread(db: DbSession, user_id: uuid.UUID, thread_id: uuid.UUID) 
 
 
 @router.get("/threads")
-async def list_threads(user: FacultyUser, db: DbSession) -> list[ThreadOut]:
-    rows = await db.scalars(
-        select(Thread).where(Thread.user_id == user.id).order_by(Thread.updated_at.desc())
-    )
+async def list_threads(
+    user: FacultyUser, db: DbSession, project_id: uuid.UUID | None = None
+) -> list[ThreadOut]:
+    """All the caller's threads, or only those of one of their projects."""
+    query = select(Thread).where(Thread.user_id == user.id)
+    if project_id is not None:
+        query = query.where(Thread.project_id == project_id)
+    rows = await db.scalars(query.order_by(Thread.updated_at.desc()))
     return [ThreadOut.model_validate(t) for t in rows]
 
 
 @router.post("/threads", status_code=201)
 async def create_thread(user: FacultyUser, body: ThreadIn, db: DbSession) -> ThreadOut:
-    thread = Thread(user_id=user.id, title=(body.title or "New chat").strip() or "New chat")
+    project = None
+    if body.project_id is not None:  # must be the caller's own project, else 404
+        project = await get_project(db, user.id, body.project_id)
+    thread = Thread(
+        user_id=user.id,
+        project_id=project.id if project else None,
+        title=(body.title or "New chat").strip() or "New chat",
+    )
     db.add(thread)
+    if project is not None:
+        project.updated_at = func.now()
     await db.commit()
     await db.refresh(thread)
     return ThreadOut.model_validate(thread)
@@ -121,9 +138,15 @@ class PermissionIn(BaseModel):
     decision: Literal["always", "once", "deny"]
 
 
-def graph_config(thread_id: uuid.UUID, user: Any) -> dict[str, Any]:
+def graph_config(thread: Thread, user: Any) -> dict[str, Any]:
+    """Identity from the verified JWT; the project from the thread row the user owns."""
     return {
-        "configurable": {"thread_id": str(thread_id), "user_id": str(user.id), "role": user.role}
+        "configurable": {
+            "thread_id": str(thread.id),
+            "user_id": str(user.id),
+            "role": user.role,
+            "project_id": str(thread.project_id) if thread.project_id else "",
+        }
     }
 
 
@@ -134,13 +157,14 @@ async def pending_interrupt(runtime: Any, config: dict[str, Any]) -> Any | None:
 
 
 async def run_turn(
-    runtime: Any, sessions: Any, user: Any, thread_id: uuid.UUID, graph_input: Any
+    runtime: Any, sessions: Any, user: Any, thread: Thread, graph_input: Any
 ) -> AsyncIterator[str]:
     """Run (or resume) the graph for one turn and yield SSE events. Saves the assistant message
     and a text-free query-log row when the turn completes; if the graph pauses for web-search
     permission, yields permission_request and saves nothing yet."""
     started = time.perf_counter()
-    config = graph_config(thread_id, user)
+    thread_id = thread.id
+    config = graph_config(thread, user)
     final: dict[str, Any] = {}
     try:
         async for mode, chunk in runtime.graph.astream(
@@ -197,6 +221,10 @@ async def run_turn(
         t = await s.get(Thread, thread_id)
         if t is not None:
             t.updated_at = datetime.now(t.updated_at.tzinfo)
+            if t.project_id is not None:
+                p = await s.get(Project, t.project_id)
+                if p is not None:
+                    p.updated_at = t.updated_at
         await s.commit()
         message_id = str(msg.id)
     log_event(
@@ -250,10 +278,11 @@ async def post_message(
     async def events() -> AsyncIterator[str]:
         async with lock:
             # an unanswered permission request counts as "deny" once the user moves on
-            if await pending_interrupt(runtime, graph_config(thread_id, user)) is not None:
-                async for _ in run_turn(runtime, sessions, user, thread_id, Command(resume="deny")):
+            if await pending_interrupt(runtime, graph_config(thread, user)) is not None:
+                async for _ in run_turn(runtime, sessions, user, thread, Command(resume="deny")):
                     pass
-            async for event in run_turn(runtime, sessions, user, thread_id, new_turn(question)):
+            turn = new_turn(question, body.effort)
+            async for event in run_turn(runtime, sessions, user, thread, turn):
                 yield event
 
     return stream(events())
@@ -263,10 +292,10 @@ async def post_message(
 async def post_permission(
     user: FacultyUser, thread_id: uuid.UUID, body: PermissionIn, db: DbSession, request: Request
 ) -> StreamingResponse:
-    await owned_thread(db, user.id, thread_id)
+    thread = await owned_thread(db, user.id, thread_id)
     lock = thread_lock(request, thread_id)
     runtime = await get_runtime(request.app)
-    pending = await pending_interrupt(runtime, graph_config(thread_id, user))
+    pending = await pending_interrupt(runtime, graph_config(thread, user))
     if pending is None or pending.id != body.request_id:
         raise ApiError(409, "no_pending_request", "There is no permission request to answer")
     sessions = request.app.state.sessionmaker
@@ -274,7 +303,7 @@ async def post_permission(
     async def events() -> AsyncIterator[str]:
         async with lock:
             async for event in run_turn(
-                runtime, sessions, user, thread_id, Command(resume=body.decision)
+                runtime, sessions, user, thread, Command(resume=body.decision)
             ):
                 yield event
 

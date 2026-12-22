@@ -39,7 +39,7 @@ NAMING = {
 }
 
 ROLES = ("admin", "faculty")
-SCOPES = ("global", "private")
+SCOPES = ("global", "private", "project")
 DOC_STATUSES = ("queued", "processing", "ready", "failed")
 MESSAGE_ROLES = ("user", "assistant")
 WEB_SEARCH_MODES = ("ask", "always")
@@ -103,23 +103,48 @@ class AppSetting(Base):
     value: Mapped[Any] = mapped_column(JSONB, nullable=False)
 
 
+class Project(Base):
+    """A faculty member's workspace: its own chats and files (ADR-025)."""
+
+    __tablename__ = "projects"
+    __table_args__ = (Index("ix_projects_owner_id_updated_at", "owner_id", "updated_at"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    owner_id: Mapped[uuid.UUID] = _user_fk()
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+def _project_fk() -> Mapped[Any]:
+    return mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=True
+    )
+
+
 class Document(Base):
     __tablename__ = "documents"
     __table_args__ = (
         CheckConstraint(_in("scope", SCOPES), name="scope"),
         CheckConstraint(_in("status", DOC_STATUSES), name="status"),
         CheckConstraint(
-            "(scope = 'global' AND owner_id IS NULL) "
-            "OR (scope = 'private' AND owner_id IS NOT NULL)",
+            "(scope = 'global' AND owner_id IS NULL AND project_id IS NULL) "
+            "OR (scope = 'private' AND owner_id IS NOT NULL AND project_id IS NULL) "
+            "OR (scope = 'project' AND owner_id IS NOT NULL AND project_id IS NOT NULL)",
             name="scope_owner",
         ),
-        # the same file cannot be uploaded twice into one knowledge base (NULL = global KB)
-        UniqueConstraint("owner_id", "sha256", postgresql_nulls_not_distinct=True),
+        # the same file cannot be uploaded twice into one knowledge base
+        # (owner NULL = global KB; project NULL = the owner's private KB)
+        UniqueConstraint("owner_id", "project_id", "sha256", postgresql_nulls_not_distinct=True),
         Index("ix_documents_owner_id_created_at", "owner_id", "created_at"),
+        Index("ix_documents_project_id", "project_id"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     owner_id: Mapped[uuid.UUID | None] = _user_fk(nullable=True)
+    project_id: Mapped[uuid.UUID | None] = _project_fk()
     scope: Mapped[str] = mapped_column(String(8), nullable=False)
     filename: Mapped[str] = mapped_column(String(255), nullable=False)  # original, display only
     stored_name: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)  # uuid.ext
@@ -159,16 +184,21 @@ class KbVersion(Base):
 
     __tablename__ = "kb_versions"
 
-    scope_key: Mapped[str] = mapped_column(String(64), primary_key=True)  # global | user:<id>
+    # global | user:<id> | project:<id>
+    scope_key: Mapped[str] = mapped_column(String(64), primary_key=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 class Thread(Base):
     __tablename__ = "threads"
-    __table_args__ = (Index("ix_threads_user_id_updated_at", "user_id", "updated_at"),)
+    __table_args__ = (
+        Index("ix_threads_user_id_updated_at", "user_id", "updated_at"),
+        Index("ix_threads_project_id", "project_id"),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     user_id: Mapped[uuid.UUID] = _user_fk()
+    project_id: Mapped[uuid.UUID | None] = _project_fk()
     title: Mapped[str] = mapped_column(String(200), nullable=False, default="New chat")
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(

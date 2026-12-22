@@ -204,11 +204,11 @@ def run_worker(settings: Settings) -> None:
     from arq.connections import RedisSettings
     from arq.worker import Worker
 
-    from app.worker import ingest_document, purge_document, shutdown, startup
+    from app.worker import ingest_document, purge_document, purge_project, shutdown, startup
 
     async def main() -> None:
         worker = Worker(
-            functions=[ingest_document, purge_document],
+            functions=[ingest_document, purge_document, purge_project],
             redis_settings=RedisSettings.from_dsn(settings.redis_url),
             on_startup=startup,
             on_shutdown=shutdown,
@@ -282,7 +282,7 @@ def overlap_rerank(query: str, texts: list[str]) -> list[float]:
     return [len(q & set(re.findall(r"[a-z0-9]+", t.lower()))) / max(len(q), 1) for t in texts]
 
 
-def retrieve(client, user: dict, query: str, cfg=None):
+def retrieve(client, user: dict, query: str, cfg=None, project_id=None):
     import uuid
 
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -303,7 +303,8 @@ def retrieve(client, user: dict, query: str, cfg=None):
         engine = create_async_engine(settings.database_url.get_secret_value(), poolclass=NullPool)
         try:
             async with AsyncSession(engine) as db:
-                return await retriever.retrieve(db, auth, query, cfg)
+                pid = uuid.UUID(project_id) if project_id else None
+                return await retriever.retrieve(db, auth, query, cfg, pid)
         finally:
             await engine.dispose()
 
@@ -440,9 +441,9 @@ def chat_client(db_client):
     return db_client
 
 
-def ask(client, thread_id: str, content: str) -> list[tuple[str, object]]:
+def ask(client, thread_id: str, content: str, **extra) -> list[tuple[str, object]]:
     """POST a chat message and parse the SSE stream into (event, data) pairs."""
-    r = client.post(f"/api/threads/{thread_id}/messages", json={"content": content})
+    r = client.post(f"/api/threads/{thread_id}/messages", json={"content": content, **extra})
     assert r.status_code == 200, r.text
     assert r.headers["content-type"].startswith("text/event-stream")
     events = []

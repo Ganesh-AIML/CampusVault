@@ -7,16 +7,18 @@ map step. Only documents the caller may read are considered (global + their own 
 from __future__ import annotations
 
 import re
+import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent import prompts
 from app.api.deps import AuthUser
 from app.db.models import Document, Section
+from app.services.kb import readable_documents
 
 PART_CHARS = 9000  # ~2,300 tokens per map call, well inside an 8k context
 WORD = re.compile(r"[a-z0-9]+")
@@ -51,14 +53,12 @@ def _words(text: str) -> set[str]:
 
 
 async def find_document(
-    db: AsyncSession, user: AuthUser, request: str
+    db: AsyncSession, user: AuthUser, request: str, project_id: uuid.UUID | None = None
 ) -> tuple[Document | None, list[str]]:
-    """Best match by shared words between the request and the file name (stem split on -_. )."""
-    owner_rule = (
-        Document.owner_id.is_(None)
-        if user.is_admin
-        else or_(Document.owner_id.is_(None), Document.owner_id == user.id)
-    )
+    """Best match by shared words between the request and the file name (stem split on -_. ).
+    Only documents the chat can read: global, the user's private KB and, inside a project, that
+    project's files."""
+    owner_rule = readable_documents(user.id, user.is_admin, project_id)
     docs = list(await db.scalars(select(Document).where(owner_rule, Document.status == "ready")))
     wanted = _words(request)
     best, best_score = None, 0.0

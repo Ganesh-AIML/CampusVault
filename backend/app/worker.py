@@ -6,6 +6,7 @@ Jobs:
 - ingest_document: queued -> processing -> ready | failed. Parse (OCR if needed), chunk, embed
   on the CPU (ADR-021), write sections + Chroma + BM25, bump the KB version.
 - purge_document: remove a deleted document's chunks from Chroma and BM25.
+- purge_project: drop a deleted project's whole Chroma collection and BM25 index.
 The worker is the only writer of the indexes. One job at a time (max_jobs=1). A failure stores
 only an error code, never document text.
 """
@@ -26,6 +27,7 @@ from app.db.models import Section as SectionRow
 from app.db.session import create_engine, create_sessionmaker
 from app.ingestion.pipeline import (
     IngestError,
+    drop_scope,
     parse_document,
     remove_from_indexes,
     write_indexes,
@@ -51,7 +53,7 @@ async def ingest_document(ctx: dict[str, Any], document_id: str) -> str:
 
         indexed = False
         try:
-            path = file_path(settings, doc.owner_id, doc.stored_name)
+            path = file_path(settings, doc.owner_id, doc.stored_name, doc.project_id)
             parsed = await asyncio.to_thread(
                 parse_document, path, doc.mime, ctx["count_tokens"], settings
             )
@@ -83,6 +85,7 @@ async def ingest_document(ctx: dict[str, Any], document_id: str) -> str:
                 parsed,
                 section_ids,
                 vectors,
+                doc.project_id,
             )
         except Exception as exc:
             await db.rollback()
@@ -101,13 +104,18 @@ async def ingest_document(ctx: dict[str, Any], document_id: str) -> str:
                 )
             if indexed:  # undo a partial index write
                 await asyncio.to_thread(
-                    remove_from_indexes, chroma, settings.bm25_dir, doc.owner_id, doc.id
+                    remove_from_indexes,
+                    chroma,
+                    settings.bm25_dir,
+                    doc.owner_id,
+                    doc.id,
+                    doc.project_id,
                 )
         else:
             doc.status, doc.error = "ready", None
             doc.pages = parsed.pages if parsed.pages is not None else doc.pages
             doc.chunk_count = len(parsed.children)
-            await bump_kb_version(db, scope_key(doc.owner_id))
+            await bump_kb_version(db, scope_key(doc.owner_id, doc.project_id))
         await db.commit()
         log_event(
             log,
@@ -120,13 +128,28 @@ async def ingest_document(ctx: dict[str, Any], document_id: str) -> str:
         return doc.status
 
 
-async def purge_document(ctx: dict[str, Any], owner_id: str | None, document_id: str) -> str:
+async def purge_document(
+    ctx: dict[str, Any], owner_id: str | None, document_id: str, project_id: str | None = None
+) -> str:
     settings: Settings = ctx["settings"]
     owner = uuid.UUID(owner_id) if owner_id else None
+    project = uuid.UUID(project_id) if project_id else None
     await asyncio.to_thread(
-        remove_from_indexes, ctx["chroma"], settings.bm25_dir, owner, uuid.UUID(document_id)
+        remove_from_indexes,
+        ctx["chroma"],
+        settings.bm25_dir,
+        owner,
+        uuid.UUID(document_id),
+        project,
     )
     log_event(log, "purge_finished", document_id=document_id)
+    return "purged"
+
+
+async def purge_project(ctx: dict[str, Any], project_id: str) -> str:
+    settings: Settings = ctx["settings"]
+    await asyncio.to_thread(drop_scope, ctx["chroma"], settings.bm25_dir, uuid.UUID(project_id))
+    log_event(log, "project_purged", project_id=project_id)
     return "purged"
 
 
@@ -154,7 +177,7 @@ async def shutdown(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions = [ingest_document, purge_document]
+    functions = [ingest_document, purge_document, purge_project]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

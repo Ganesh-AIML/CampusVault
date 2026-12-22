@@ -127,3 +127,92 @@ def test_chat_never_puts_another_users_text_in_the_prompt(chat_client, corpus):
     login(chat_client, MEHTA)  # same question from the owner: not served from Shah's cache
     mine = ask(chat_client, chat_client.post("/api/threads", json={}).json()["id"], q)
     assert dict(mine)["done"]["cache_hit"] is False
+
+
+# ---- Phase 8: projects (ADR-025) ---------------------------------------------------------
+
+
+@pytest.fixture
+def mehta_project(db_client) -> dict:
+    login(db_client, MEHTA)
+    project = db_client.post("/api/projects", json={"name": "Vault audit"}).json()
+    r = upload(
+        db_client,
+        make_pdf("ZEBRA-COMET-3310 project vault notes"),
+        "vault.pdf",
+        path=f"/api/projects/{project['id']}/documents",
+    )
+    project["doc"] = r.json()["id"]
+    project["thread"] = db_client.post("/api/threads", json={"project_id": project["id"]}).json()
+    return project
+
+
+def test_other_faculty_cannot_touch_my_project(db_client, mehta_project):
+    pid, doc = mehta_project["id"], mehta_project["doc"]
+    login(db_client, SHAH)
+    assert db_client.get("/api/projects").json() == []
+    assert db_client.get(f"/api/projects/{pid}/documents").status_code == 404
+    assert db_client.patch(f"/api/projects/{pid}", json={"name": "mine"}).status_code == 404
+    assert db_client.delete(f"/api/projects/{pid}/documents/{doc}").status_code == 404
+    assert (
+        upload(db_client, make_pdf("x"), path=f"/api/projects/{pid}/documents").status_code == 404
+    )
+    assert db_client.post("/api/threads", json={"project_id": pid}).status_code == 404
+    assert db_client.get(f"/api/threads?project_id={pid}").json() == []
+    assert db_client.get(f"/api/documents/{doc}").status_code == 404
+    assert db_client.delete(f"/api/projects/{pid}").status_code == 404
+
+    # Shah's own project cannot reach into Mehta's documents either
+    shah_pid = db_client.post("/api/projects", json={"name": "Shah"}).json()["id"]
+    assert db_client.delete(f"/api/projects/{shah_pid}/documents/{doc}").status_code == 404
+
+    login(db_client, MEHTA)  # everything is still there for the owner
+    assert db_client.get("/api/projects").json()[0]["name"] == "Vault audit"
+    assert [d["id"] for d in db_client.get(f"/api/projects/{pid}/documents").json()] == [doc]
+
+
+def test_admin_cannot_read_project_or_private_documents(db_client, mehta_project, mehta_doc):
+    pid, doc = mehta_project["id"], mehta_project["doc"]
+    login(db_client, ADMIN)
+    assert db_client.get("/api/projects").status_code == 403
+    assert db_client.get(f"/api/projects/{pid}/documents").status_code == 403
+    assert db_client.get("/api/admin/documents").json() == []
+    assert db_client.delete(f"/api/admin/documents/{doc}").status_code == 404
+    assert db_client.delete(f"/api/admin/documents/{mehta_doc}").status_code == 404
+    stats = db_client.get("/api/admin/stats").text
+    assert "vault.pdf" not in stats and "minutes.pdf" not in stats and "Vault audit" not in stats
+
+
+def test_project_files_only_reach_chats_inside_that_project(chat_client, corpus):
+    """A project's file is retrieved only in that project's chats: not in the owner's other
+    chats, not in another project of theirs, and never for another user."""
+    from conftest import ask, retrieve, run_worker
+
+    login(chat_client, MEHTA)
+    pid = chat_client.post("/api/projects", json={"name": "Vault audit"}).json()["id"]
+    other_pid = chat_client.post("/api/projects", json={"name": "Other"}).json()["id"]
+    pdf = make_pdf("The project vault combination is ZEBRA-COMET-3310 for the strongroom.")
+    upload(chat_client, pdf, "vault.pdf", path=f"/api/projects/{pid}/documents")
+    run_worker(chat_client.app.state.settings)
+    q = "What is the project vault combination ZEBRA-COMET-3310 for the strongroom?"
+
+    inside = retrieve(chat_client, corpus["mehta"], q, project_id=pid)
+    assert any("ZEBRA-COMET-3310" in p.context for p in inside)
+    for user, project in [
+        (corpus["mehta"], None),
+        (corpus["mehta"], other_pid),
+        (corpus["shah"], None),
+        (corpus["shah"], pid),  # even if a forged project id reached the retriever
+        (corpus["admin"], None),
+    ]:
+        passages = retrieve(chat_client, user, q, project_id=project)
+        assert all("ZEBRA-COMET-3310" not in p.context for p in passages), (user["email"], project)
+
+    llm = chat_client.fake_llm
+    for who, body in [(MEHTA, {}), (MEHTA, {"project_id": other_pid}), (SHAH, {})]:
+        login(chat_client, who)
+        llm.seen.clear()
+        tid = chat_client.post("/api/threads", json=body).json()["id"]
+        events = ask(chat_client, tid, q)
+        assert not any("combination is ZEBRA" in s for s in llm.seen), (who, body)
+        assert all(s.get("title") != "vault.pdf" for e, d in events if e == "sources" for s in d)
