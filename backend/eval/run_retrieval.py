@@ -10,10 +10,15 @@ Pipelines:
   dense, hybrid, rerank, full
             The live retriever (app/retrieval/retriever.py) over the ingested dev stack
             (scripts.ingest_sample), with stages switched on one by one for the ablation.
+  chunks150, chunks300, chunks500
+            Chunk-size ablation in memory: the app's loader (with OCR) and chunker at that
+            child size, then the same steps as "full" (dense + BM25 per scope, RRF, rerank,
+            best chunk per section). No dev databases are touched.
 
 Usage, from backend/ (corpus rendered and ingested, golden set built, docker compose up):
     uv run python -m eval.run_retrieval --pipeline baseline
     uv run python -m eval.run_retrieval --pipeline dense hybrid rerank full
+    uv run python -m eval.run_retrieval --pipeline chunks150 chunks300 chunks500
 Writes eval/reports/retrieval_<pipeline>_<UTC timestamp>.json and prints Markdown rows.
 """
 
@@ -48,6 +53,7 @@ class Chunk:
     text: str
     page: int | None
     sections: tuple[str, ...]
+    group: str = ""  # section key for "best chunk per section" (chunk-size ablation)
 
 
 def fixed_page_chunks(docs: list[DocText], size: int = 500) -> list[Chunk]:
@@ -103,10 +109,87 @@ def build_baseline(docs: list[DocText], args: argparse.Namespace) -> tuple[list[
     return chunks, DenseIndex(chunks, args.embedder, args.device)
 
 
+class HybridIndex:
+    """In-memory copy of the live retrieval for the chunk-size ablation: per scope (global, the
+    asker's private docs) dense top 20 + BM25 top 20 (the app's bm25s index), RRF k=60, rerank
+    the fused top 20 with the cross-encoder, keep the best chunk per section (as parent
+    expansion does)."""
+
+    def __init__(self, chunks: list[Chunk], args: argparse.Namespace, scopes: dict[str, str]):
+        import tempfile
+
+        from app.retrieval.stores.bm25_store import Bm25Index, rebuild
+
+        self.chunks, self.args = chunks, args
+        self.dense = DenseIndex(chunks, args.embedder, args.device)
+        self.scope_of_doc = scopes  # doc id -> "global" or the owner
+        self._tmp = tempfile.TemporaryDirectory()
+        root = Path(self._tmp.name)
+        self.bm25: dict[str, Any] = {}
+        for scope in set(scopes.values()):
+            ids = [str(i) for i, c in enumerate(chunks) if scopes[c.doc] == scope]
+            rebuild(root, scope, ids, [chunks[int(i)].text for i in ids])
+            self.bm25[scope] = Bm25Index.load(root, scope)
+
+    def search(self, query: str, allowed: set[str], top_k: int) -> list[int]:
+        from app.ml import registry
+        from app.retrieval.fusion import rrf
+
+        rankings = []
+        for scope in {self.scope_of_doc[d] for d in allowed}:
+            in_scope = {d for d in allowed if self.scope_of_doc[d] == scope}
+            rankings.append([str(i) for i in self.dense.search(query, in_scope, 20)])
+            rankings.append([h.id for h in self.bm25[scope].search(query, 20)])
+        fused = [int(cid) for cid, _ in rrf(rankings, k=60)[:20]]
+        scores = registry.rerank_scores(
+            query, [self.chunks[i].text for i in fused], self.args.reranker, self.args.device
+        )
+        best: dict[str, int] = {}
+        for _, i in sorted(zip(scores, fused, strict=True), key=lambda t: -t[0]):
+            best.setdefault(self.chunks[i].group, i)
+        return list(best.values())[:top_k]
+
+
+def chunked_pipeline(tokens: int) -> Pipeline:
+    overlap = round(tokens / 6)  # the live setting is 300 / 50
+
+    def build(docs: list[DocText], args: argparse.Namespace) -> tuple[list[Chunk], Any]:
+        from app.core.config import get_settings
+        from app.ingestion.chunking import build_sections, split_children
+        from app.ingestion.loaders import DOCX, PDF, load
+        from app.ml import registry
+
+        count = registry.token_counter(args.embedder)
+        manifest = json.loads((CORPUS_OUT / "manifest.json").read_text(encoding="utf-8"))
+        chunks = []
+        for e in manifest:
+            mime = PDF if e["format"] == "pdf" else DOCX
+            sections = build_sections(load(CORPUS_OUT / e["path"], mime, get_settings().ocr_dpi))
+            path_of = {s.position: s.path_text for s in sections}
+            for c in split_children(sections, count, tokens, overlap):
+                chunks.append(
+                    Chunk(
+                        e["id"], c.index, c.index, c.text, c.page,
+                        section_of(path_of[c.section_position]),
+                        group=f"{e['id']}#{c.section_position}",
+                    )
+                )  # fmt: skip
+        scopes = {e["id"]: e["owner"] or "global" for e in manifest}
+        return chunks, HybridIndex(chunks, args, scopes)
+
+    return Pipeline(
+        f"chunks{tokens}",
+        f"in-memory full pipeline (hybrid, rerank, best chunk per section), "
+        f"{tokens}-token chunks, {overlap} overlap",
+        build,
+    )
+
+
 PIPELINES = {
     "baseline": Pipeline(
         "baseline", "v1-like: per-page 500-char chunks, BGE-M3 dense", build_baseline
     ),
+    **{f"chunks{n}": chunked_pipeline(n) for n in (150, 300, 500)},
 }
 
 
