@@ -19,6 +19,7 @@ Owner: Ganesh Singh (B.Tech AI & ML, TCET). This is a portfolio project aimed at
 | [docs/TEST_DATA.md](docs/TEST_DATA.md) | Synthetic sample corpus and golden question set |
 | [docs/INTERVIEW_NOTES.md](docs/INTERVIEW_NOTES.md) | Plain-language explanations for interviews |
 | [docs/V1_REVIEW.md](docs/V1_REVIEW.md) | What was wrong with v1 and what we carry over |
+| [docs/UI_DESIGN.md](docs/UI_DESIGN.md) | Frontend design study, chosen elements and tokens |
 
 ## Session workflow
 
@@ -122,6 +123,12 @@ uv run python -m scripts.seed_users --reset-passwords   # new dev passwords, pri
 uv run python -m eval.build_golden --check
 uv run python -m eval.run_retrieval --pipeline baseline full
 uv run python -m eval.run_gate        # refits app/retrieval/gate.json
+
+# frontend (run from frontend/; backend on :8000 for dev)
+cd frontend
+npm ci                                # exact versions from package-lock.json
+npm run dev                           # http://127.0.0.1:5173, proxies /api to :8000
+npm run build ; npm run lint ; npm run test
 ```
 
 Use `127.0.0.1`, not `localhost`, in URLs: on Windows `localhost` tries IPv6 first and stalls ~2 s per connection to the Docker services.
