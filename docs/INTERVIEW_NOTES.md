@@ -92,6 +92,23 @@ GitHub Actions and most demo machines have no GPU, and the CPU PyTorch wheel is 
 **What does CI check?**
 Lint, the isolation tests as their own named step (they guard the privacy invariants), a retrieval-eval smoke step (metric maths and the golden set validated against the corpus, with no model download), the full non-integration test suite, the frontend lint/test/build, and a Docker build of both images when their files change.
 
+## Phase 8: projects, effort and admin
+
+**What is a project and how is it isolated?**
+A faculty member's workspace with its own chats and files. Its files are a third kind of knowledge base with their own Chroma collection and BM25 index (`kb_project_<id>`), upload folder and KB version. A chat inside the project searches global + private + that project; any other chat never opens the project's index. Another user gets 404 for every project route.
+
+**Where does the project of a chat message come from?**
+From the thread row, loaded with the caller's id from the JWT. The message body cannot name a project. The retriever's SQL check also requires the document owner to be the caller, so a forged project id would return nothing.
+
+**What does the effort setting change?**
+Low: the reranker sees the fused top 20 and the LLM gets 3 passages and is asked for a short answer. Medium: the default 20 and 5. High: 40 and 8, with a detailed answer. Effort is part of the answer-cache key, so a short cached answer is never served for a "high" request.
+
+**How does disabling a user work if JWTs are stateless?**
+Every request loads the user row again, so `is_active = false` takes effect on the next request, not when the token expires. Login for a disabled account gives the same error as a wrong password, so it does not reveal the account state.
+
+**What can the admin see in stats?**
+Counts only: users, documents per scope and status, queries per route, cache hit rate and median latency. No text, no file names, nothing per faculty member.
+
 ## Numbers to quote (only after they exist in EVALUATION.md)
 | Claim | Value | EVALUATION.md row |
 |---|---|---|

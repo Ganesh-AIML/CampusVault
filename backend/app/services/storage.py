@@ -35,14 +35,25 @@ class StoredFile:
     pages: int | None
 
 
-def scope_dir(settings: Settings, owner_id: uuid.UUID | None) -> Path:
+def scope_dir(
+    settings: Settings, owner_id: uuid.UUID | None, project_id: uuid.UUID | None = None
+) -> Path:
+    """uploads/global, uploads/users/<user id> or uploads/projects/<project id>."""
     base = settings.upload_dir.resolve()
+    if project_id is not None:
+        return base / "projects" / str(project_id)
     return base / "global" if owner_id is None else base / "users" / str(owner_id)
 
 
-def file_path(settings: Settings, owner_id: uuid.UUID | None, stored_name: str) -> Path:
-    path = (scope_dir(settings, owner_id) / stored_name).resolve()
-    if path.parent != scope_dir(settings, owner_id):  # defence in depth; names are uuids
+def file_path(
+    settings: Settings,
+    owner_id: uuid.UUID | None,
+    stored_name: str,
+    project_id: uuid.UUID | None = None,
+) -> Path:
+    folder = scope_dir(settings, owner_id, project_id)
+    path = (folder / stored_name).resolve()
+    if path.parent != folder:  # defence in depth; names are uuids
         raise ValueError("stored name escapes its folder")
     return path
 
@@ -84,16 +95,19 @@ def count_pages(path: Path, mime: str) -> int | None:
 
 
 async def save_upload(
-    upload: UploadFile, settings: Settings, owner_id: uuid.UUID | None
+    upload: UploadFile,
+    settings: Settings,
+    owner_id: uuid.UUID | None,
+    project_id: uuid.UUID | None = None,
 ) -> StoredFile:
     ext = Path(upload.filename or "").suffix.lower()
     if ext not in EXTENSIONS:
         raise ApiError(415, "unsupported_type", "Only PDF and DOCX files are accepted")
 
-    folder = scope_dir(settings, owner_id)
+    folder = scope_dir(settings, owner_id, project_id)
     folder.mkdir(parents=True, exist_ok=True)
     stored_name = f"{uuid.uuid4().hex}{ext}"
-    final = file_path(settings, owner_id, stored_name)
+    final = file_path(settings, owner_id, stored_name, project_id)
     tmp = final.with_suffix(final.suffix + ".part")
     digest, size = hashlib.sha256(), 0
     try:
@@ -122,5 +136,17 @@ async def save_upload(
     return StoredFile(final, stored_name, mime, size, digest.hexdigest(), pages)
 
 
-def delete_file(settings: Settings, owner_id: uuid.UUID | None, stored_name: str) -> None:
-    file_path(settings, owner_id, stored_name).unlink(missing_ok=True)
+def delete_file(
+    settings: Settings,
+    owner_id: uuid.UUID | None,
+    stored_name: str,
+    project_id: uuid.UUID | None = None,
+) -> None:
+    file_path(settings, owner_id, stored_name, project_id).unlink(missing_ok=True)
+
+
+def delete_project_dir(settings: Settings, project_id: uuid.UUID) -> None:
+    """Remove a deleted project's upload folder (and anything left in it)."""
+    import shutil
+
+    shutil.rmtree(scope_dir(settings, None, project_id), ignore_errors=True)

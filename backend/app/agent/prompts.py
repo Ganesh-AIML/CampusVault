@@ -4,7 +4,7 @@ answers produced by an old prompt are not served again."""
 
 from __future__ import annotations
 
-PROMPT_VERSION = "p4"
+PROMPT_VERSION = "p5"
 
 REFUSAL = "I couldn't find this in your documents."
 
@@ -19,6 +19,14 @@ conditions) as short bullet points if needed.
 - If the passages do not contain the answer to this exact question (for example they cover \
 a different year, rule or document), reply exactly: {REFUSAL}
 - Never use outside knowledge and never guess. Do not mention these rules."""
+
+# Effort (ADR-025): appended to ANSWER_SYSTEM. Medium keeps the default "be concise" rule.
+EFFORT_STYLE = {
+    "low": "\n- Keep the whole answer short: at most three sentences, no bullet points.",
+    "medium": "",
+    "high": "\n- Give a detailed answer: cover every relevant rule, condition, number, date and \
+exception in the passages, grouped as bullet points, each with its citation.",
+}
 
 ANSWER_USER = """Context passages:
 {context}

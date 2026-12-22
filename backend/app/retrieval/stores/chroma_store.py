@@ -1,8 +1,9 @@
 """Dense index: one Chroma collection per knowledge base (ADR-004).
 
-`kb_global` for the global KB and `kb_user_<uuid hex>` for each faculty member's private KB, so a
-private chunk can only be found by searching that user's collection; there is no shared
-collection that a metadata filter would have to protect. Embeddings are computed by us (BGE-M3),
+`kb_global` for the global KB, `kb_user_<uuid hex>` for each faculty member's private KB and
+`kb_project_<uuid hex>` for each project (see app/retrieval/scope.py), so a private chunk can
+only be found by searching its own collection; there is no shared collection that a metadata
+filter would have to protect. Embeddings are computed by us (BGE-M3),
 not by Chroma. Telemetry is off: nothing about the data leaves the machine.
 """
 
@@ -13,11 +14,13 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
 
-GLOBAL_COLLECTION = "kb_global"
+from app.retrieval.scope import GLOBAL_COLLECTION, KbScope
+
+__all__ = ["GLOBAL_COLLECTION", "ChromaStore", "DenseHit", "collection_name"]
 
 
-def collection_name(owner_id: uuid.UUID | None) -> str:
-    return GLOBAL_COLLECTION if owner_id is None else f"kb_user_{owner_id.hex}"
+def collection_name(owner_id: uuid.UUID | None, project_id: uuid.UUID | None = None) -> str:
+    return KbScope.of(owner_id, project_id).collection
 
 
 @dataclass(frozen=True)

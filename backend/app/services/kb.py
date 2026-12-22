@@ -5,17 +5,46 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, false, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import KbVersion
+from app.db.models import Document, KbVersion
+from app.retrieval.scope import KbScope
 
 GLOBAL = "global"
 
 
-def scope_key(owner_id: uuid.UUID | None) -> str:
-    return GLOBAL if owner_id is None else f"user:{owner_id}"
+def scope_key(owner_id: uuid.UUID | None, project_id: uuid.UUID | None = None) -> str:
+    return KbScope.of(owner_id, project_id).key
+
+
+def readable_scopes(
+    user_id: uuid.UUID, is_admin: bool, project_id: uuid.UUID | None = None
+) -> list[KbScope]:
+    """Scopes one request may read: global, plus the faculty member's private KB, plus the
+    project they are chatting in. `project_id` must come from a project row the user owns."""
+    if is_admin:
+        return [KbScope("global")]
+    scopes = [KbScope("global"), KbScope("private", user_id)]
+    if project_id is not None:
+        scopes.append(KbScope("project", project_id))
+    return scopes
+
+
+def readable_documents(
+    user_id: uuid.UUID, is_admin: bool, project_id: uuid.UUID | None = None
+) -> ColumnElement[bool]:
+    """SQL rule for the documents those scopes contain (same rule as the indexes)."""
+    rules: list[ColumnElement[bool]] = []
+    for s in readable_scopes(user_id, is_admin, project_id):
+        if s.kind == "global":
+            rules.append(Document.owner_id.is_(None))
+        elif s.kind == "private":
+            rules.append(and_(Document.owner_id == user_id, Document.project_id.is_(None)))
+        else:
+            rules.append(and_(Document.owner_id == user_id, Document.project_id == s.id))
+    return or_(*rules) if rules else false()
 
 
 async def bump_kb_version(db: AsyncSession, key: str) -> int:

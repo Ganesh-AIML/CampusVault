@@ -62,7 +62,7 @@ Worker:
   → clean → structure-aware chunking:
         parent = section (by headings / layout), child = ~300-token chunks with overlap
   → embed children in batches (BGE-M3)
-  → write: Chroma collection (global | user_<id>), bm25s index for the scope,
+  → write: Chroma collection (kb_global | kb_user_<id> | kb_project_<id>), bm25s index for the scope,
            sections table (parents) in Postgres
   → bump KB version for the scope (invalidates cache keys) → status=ready
 ```
@@ -92,16 +92,17 @@ Delete/replace reverses the writes for that document and bumps the version.
 
 ## 5. Isolation model
 
-| Data | Global scope | Private scope |
-|---|---|---|
-| Files | `data/uploads/global/` | `data/uploads/users/<user_id>/` |
-| Vectors | Chroma `global` | Chroma `user_<user_id>` |
-| Keyword index | `data/bm25/global/` | `data/bm25/user_<user_id>/` |
-| Sections | `sections` rows with `owner_id = NULL` | `owner_id = user_id` |
-| Cache | key includes `user_id` always | same |
-| Memory | thread rows owned by `user_id`; ownership checked before resume | same |
+| Data | Global scope | Private scope | Project scope (ADR-025) |
+|---|---|---|---|
+| Files | `data/uploads/global/` | `data/uploads/users/<user_id>/` | `data/uploads/projects/<project_id>/` |
+| Vectors | Chroma `kb_global` | Chroma `kb_user_<user hex>` | Chroma `kb_project_<project hex>` |
+| Keyword index | `data/bm25/kb_global/` | `data/bm25/kb_user_<user hex>/` | `data/bm25/kb_project_<project hex>/` |
+| Sections | `sections` rows with `owner_id = NULL` | `owner_id = user_id` | `owner_id = user_id` (document has `project_id`) |
+| KB version | `global` | `user:<id>` | `project:<id>` |
+| Cache | key includes `user_id` always | same | same, plus the project's KB version |
+| Memory | thread rows owned by `user_id`; ownership checked before resume | same | same; thread has `project_id` |
 
-The retriever receives an `AuthUser` object, never a raw id, and can only open `global` plus that user's own scope. See SECURITY.md.
+The retriever receives an `AuthUser` object, never a raw id, and can only open `global` plus that user's own scope, plus the project scope when the chat's thread (owned by the user) belongs to one of their projects. Scopes are modelled by `app/retrieval/scope.py` (`KbScope`); the same rule filters documents in SQL (`services/kb.readable_documents`). See SECURITY.md.
 
 ## 6. Data model (PostgreSQL)
 
@@ -109,11 +110,15 @@ The retriever receives an `AuthUser` object, never a raw id, and can only open `
 users            id uuid PK, email unique, name, password_hash, role, is_active, created_at
 user_settings    user_id PK/FK, web_search_mode ('ask'|'always'), updated_at
 app_settings     key PK, value jsonb                     -- e.g. web_search_enabled
-documents        id uuid PK, owner_id FK NULL (NULL = global), scope, filename, stored_name,
-                 mime, sha256, pages, status, error, chunk_count, created_at, updated_at
+projects         id uuid PK, owner_id FK users, name, created_at, updated_at
+documents        id uuid PK, owner_id FK NULL (NULL = global), project_id FK projects NULL,
+                 scope ('global'|'private'|'project'), filename, stored_name, mime, sha256,
+                 pages, status, error, chunk_count, created_at, updated_at
+                 -- unique (owner_id, project_id, sha256), NULLs not distinct: one copy per KB
 sections         id uuid PK, document_id FK, owner_id NULL, heading, page_start, page_end, text
-kb_versions      scope_key PK ('global' | 'user:<id>'), version int
-threads          id uuid PK, user_id FK, title, created_at, updated_at
+kb_versions      scope_key PK ('global' | 'user:<id>' | 'project:<id>'), version int
+threads          id uuid PK, user_id FK, project_id FK projects NULL, title, created_at,
+                 updated_at
 messages         id uuid PK, thread_id FK, role, content, sources jsonb, route,
                  latency_ms, created_at
 web_search_audit id, user_id FK, query_sent, decision, created_at   -- what left the machine

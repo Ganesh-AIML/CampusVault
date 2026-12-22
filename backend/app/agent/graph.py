@@ -27,7 +27,9 @@
 
 Nodes talk to the client through LangGraph's stream writer: {"type": "token" | "route" |
 "sources", ...}; the API turns those into SSE events. The user's identity arrives in
-config["configurable"] from the verified JWT, never from the message.
+config["configurable"] from the verified JWT, never from the message; so does the project id,
+taken from the thread row the user owns. Effort (ADR-025) arrives with the user's message,
+validated by the API, and is kept in the state so a resumed turn uses the same level.
 """
 
 from __future__ import annotations
@@ -47,7 +49,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.types import interrupt
-from sqlalchemy import or_, select
+from sqlalchemy import select
 
 from app.agent import preferences, prompts
 from app.agent.pii import names_in_text, only_placeholders, scrub
@@ -61,9 +63,18 @@ from app.db.models import Document, Section, User
 from app.retrieval.gate import Gate, features
 from app.retrieval.retriever import Passage, RetrievalConfig, Retriever
 from app.services import web_settings
-from app.services.kb import get_kb_version, scope_key
+from app.services.kb import get_kb_version, readable_documents
 
 MAX_PASSAGE_CHARS = 3000  # ~750 tokens each; 5 passages + prompt fit in an 8k context
+CONTEXT_BUDGET_CHARS = 16000  # all passages together, so 8 (high effort) still fit
+# Effort levels (ADR-025): how many fused candidates the reranker sees and how many it keeps.
+EFFORTS = ("low", "medium", "high")
+EFFORT_RETRIEVAL = {
+    "low": RetrievalConfig(fused_k=20, top_n=3),
+    "medium": RetrievalConfig(),  # ADR-023: fused 20, top 5
+    "high": RetrievalConfig(fused_k=40, top_n=8),
+}
+KB_LABEL = {"global": "Global", "private": "Your private", "project": "This project's"}
 HISTORY_TURNS = 3
 WEB_TOP = 4
 SUMMARISE = SUMMARISE_CMD  # kept for callers and tests
@@ -130,6 +141,7 @@ class ChatState(TypedDict, total=False):
     web_query: str
     permission: str
     refusal: str
+    effort: str  # low | medium | high
 
 
 @dataclass
@@ -145,9 +157,12 @@ class ChatDeps:
     web_search: Callable[[str], Awaitable[list[WebResult]]]
 
 
-def new_turn(question: str) -> dict[str, Any]:
+def new_turn(question: str, effort: str = "medium") -> dict[str, Any]:
     """Graph input for one user message; resets the per-turn fields kept in the checkpoint."""
+    if effort not in EFFORTS:
+        raise ValueError("unknown effort level")
     return {
+        "effort": effort,
         "messages": [HumanMessage(question)],
         "question": question,
         "standalone": question,
@@ -172,14 +187,25 @@ def caller(config: RunnableConfig) -> AuthUser:
     return AuthUser(uuid.UUID(c["user_id"]), "", "", c["role"])
 
 
-def passage_dict(p: Passage) -> dict[str, Any]:
+def project_of(config: RunnableConfig) -> uuid.UUID | None:
+    """The chat's project (from the user's own thread row, set by the API), if any."""
+    pid = config["configurable"].get("project_id")
+    return uuid.UUID(pid) if pid else None
+
+
+def effort_of(state: Any) -> str:
+    effort = state.get("effort") or "medium"
+    return effort if effort in EFFORTS else "medium"
+
+
+def passage_dict(p: Passage, max_chars: int = MAX_PASSAGE_CHARS) -> dict[str, Any]:
     return {
         "document_id": str(p.document_id),
         "title": p.filename,
         "kb": p.scope,
         "page": p.page,
         "heading": p.heading,
-        "context": p.context[:MAX_PASSAGE_CHARS],
+        "context": p.context[:max_chars],
     }
 
 
@@ -285,7 +311,9 @@ def build_graph(deps: ChatDeps, checkpointer: Any = None) -> Any:
         target = (state.get("tool") or {}).get("args", {}).get("document_name")
         explicit = state.get("explicit_summary") or bool(target)
         async with deps.sessionmaker() as db:
-            doc, choices = await find_document(db, user, target or state["standalone"])
+            doc, choices = await find_document(
+                db, user, target or state["standalone"], project_of(config)
+            )
             if doc is None:
                 if not explicit:  # router guessed "summarise" but no document matches
                     write({"type": "route", "route": "question"})
@@ -310,9 +338,11 @@ def build_graph(deps: ChatDeps, checkpointer: Any = None) -> Any:
     async def cache_lookup(state: ChatState, config: RunnableConfig) -> dict[str, Any]:
         user = caller(config)
         async with deps.sessionmaker() as db:
+            # a project chat adds the project's KB version, so its key differs from the same
+            # question outside the project and expires when the project's files change
             versions = {
-                scope_key(s): await get_kb_version(db, scope_key(s))
-                for s in deps.retriever.scopes(user)
+                s.key: await get_kb_version(db, s.key)
+                for s in deps.retriever.scopes(user, project_of(config))
             }
         prefs_hash = hashlib.sha256("\n".join(state.get("preferences") or []).encode()).hexdigest()
         key = answer_cache.cache_key(
@@ -320,7 +350,7 @@ def build_graph(deps: ChatDeps, checkpointer: Any = None) -> Any:
             state["standalone"],
             versions,
             deps.settings.llm_model,
-            f"{prompts.PROMPT_VERSION}:{prefs_hash[:12]}",
+            f"{prompts.PROMPT_VERSION}:{effort_of(state)}:{prefs_hash[:12]}",
         )
         hit = await answer_cache.get(deps.redis, key)
         if hit is None:
@@ -338,14 +368,16 @@ def build_graph(deps: ChatDeps, checkpointer: Any = None) -> Any:
         }
 
     async def retrieve(state: ChatState, config: RunnableConfig) -> dict[str, Any]:
+        cfg = EFFORT_RETRIEVAL[effort_of(state)]
         async with deps.sessionmaker() as db:
             passages = await deps.retriever.retrieve(
-                db, caller(config), state["standalone"], RetrievalConfig()
+                db, caller(config), state["standalone"], cfg, project_of(config)
             )
         feats = features(passages)
         missing = years_missing(state["standalone"], [p.context for p in passages])
+        per_passage = min(MAX_PASSAGE_CHARS, CONTEXT_BUDGET_CHARS // max(len(passages), 1))
         return {
-            "passages": [passage_dict(p) for p in passages],
+            "passages": [passage_dict(p, per_passage) for p in passages],
             "gate": {
                 "features": feats,
                 "score": deps.gate.score(feats),
@@ -356,14 +388,15 @@ def build_graph(deps: ChatDeps, checkpointer: Any = None) -> Any:
 
     async def generate(state: ChatState) -> dict[str, Any]:
         passages = state["passages"]
+        system = prompts.ANSWER_SYSTEM + prompts.EFFORT_STYLE[effort_of(state)]
         context = "\n\n".join(
-            f"[{i}] ({'Global' if p['kb'] == 'global' else 'Your private'} KB | {p['title']}"
+            f"[{i}] ({KB_LABEL.get(p['kb'], 'Your private')} KB | {p['title']}"
             f"{' | page ' + str(p['page']) if p['page'] else ''})\n{p['context']}"
             for i, p in enumerate(passages, start=1)
         )
         answer = await stream_llm(
             [
-                SystemMessage(with_prefs(prompts.ANSWER_SYSTEM, state)),
+                SystemMessage(with_prefs(system, state)),
                 HumanMessage(
                     prompts.ANSWER_USER.format(context=context, question=state["standalone"])
                 ),
@@ -463,11 +496,7 @@ def build_graph(deps: ChatDeps, checkpointer: Any = None) -> Any:
 
     async def list_documents(state: ChatState, config: RunnableConfig) -> dict[str, Any]:
         user = caller(config)
-        rule = (
-            Document.owner_id.is_(None)
-            if user.is_admin
-            else or_(Document.owner_id.is_(None), Document.owner_id == user.id)
-        )
+        rule = readable_documents(user.id, user.is_admin, project_of(config))
         async with deps.sessionmaker() as db:
             docs = list(
                 await db.scalars(
@@ -482,6 +511,9 @@ def build_graph(deps: ChatDeps, checkpointer: Any = None) -> Any:
             f"Your documents ({len(private)}): {', '.join(private) or 'none yet'}.\n"
             f"College documents ({len(shared)}): {', '.join(shared) or 'none yet'}."
         )
+        if project_of(config) is not None:
+            files = [d.filename for d in docs if d.scope == "project"]
+            text += f"\nThis project's files ({len(files)}): {', '.join(files) or 'none yet'}."
         get_stream_writer()({"type": "token", "text": text})
         return {"answer": text, "sources": [], "route": "question"}
 
