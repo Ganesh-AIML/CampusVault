@@ -32,7 +32,9 @@ API natively (see the Commands block in `CLAUDE.md`).
 ## 1. Create `.env`
 
 Copy `.env.example` to `.env` in the repo root and set at least `JWT_SECRET` (a random string,
-e.g. `py -c "import secrets; print(secrets.token_urlsafe(48))"`). Never commit `.env`.
+e.g. `py -c "import secrets; print(secrets.token_urlsafe(48))"`). Never commit `.env`. The app
+containers set `REQUIRE_STRONG_JWT_SECRET=true`, so they refuse to start while `JWT_SECRET` is
+missing, `change-me` or shorter than 32 characters (a native dev API only logs a warning).
 
 Compose passes `.env` to the backend containers, then overrides the connection settings so they
 use service names instead of host ports:

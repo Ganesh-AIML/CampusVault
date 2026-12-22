@@ -13,6 +13,8 @@
 name: college-rag
 
 x-backend-env: &backend-env
+  # the containers refuse to start on a missing or default JWT_SECRET (set it in .env)
+  REQUIRE_STRONG_JWT_SECRET: "true"
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-rag}:${POSTGRES_PASSWORD:-rag}@postgres:5432/${POSTGRES_DB:-rag}
   REDIS_URL: redis://redis:6379/0
   CHROMA_URL: http://chroma:8000

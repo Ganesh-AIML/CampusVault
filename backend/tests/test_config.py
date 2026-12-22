@@ -46,3 +46,10 @@ def test_prod_rejects_weak_jwt_secret():
     with pytest.raises(ValidationError):
         make(app_env="prod", jwt_secret="short")
     assert make(app_env="prod", jwt_secret="x" * 32).app_env == "prod"
+
+
+def test_containers_reject_weak_jwt_secret_even_in_dev():
+    assert make(app_env="dev").app_env == "dev"  # native dev: allowed, warned at startup
+    with pytest.raises(ValidationError):
+        make(app_env="dev", require_strong_jwt_secret=True)
+    assert make(require_strong_jwt_secret=True, jwt_secret="x" * 32).require_strong_jwt_secret

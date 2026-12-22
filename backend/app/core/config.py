@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     app_env: Literal["dev", "test", "prod"] = "dev"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     jwt_secret: SecretStr = SecretStr("change-me")
+    # The Docker app services set this, so a container never signs logins with the default key
+    # (prod also requires a strong key; plain dev only logs a warning at startup).
+    require_strong_jwt_secret: bool = False
     jwt_expire_minutes: int = Field(default=60, gt=0)
     max_upload_mb: int = Field(default=25, gt=0)
     max_upload_pages: int = Field(default=500, gt=0)
@@ -88,8 +91,12 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _prod_needs_strong_jwt_secret(self) -> "Settings":
         secret = self.jwt_secret.get_secret_value()
-        if self.app_env == "prod" and (secret in WEAK_JWT_SECRETS or len(secret) < 32):
-            raise ValueError("JWT_SECRET must be a random string of 32+ chars when APP_ENV=prod")
+        strict = self.app_env == "prod" or self.require_strong_jwt_secret
+        if strict and (secret in WEAK_JWT_SECRETS or len(secret) < 32):
+            raise ValueError(
+                "JWT_SECRET must be a random string of 32+ chars "
+                "(APP_ENV=prod or REQUIRE_STRONG_JWT_SECRET=true)"
+            )
         return self
 
     @property

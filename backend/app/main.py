@@ -11,9 +11,9 @@ from redis.asyncio import Redis
 
 from app.api import admin, auth, chat, documents, health, projects
 from app.api import settings as settings_api
-from app.core.config import Settings, get_settings
+from app.core.config import WEAK_JWT_SECRETS, Settings, get_settings
 from app.core.errors import install_error_handlers
-from app.core.logging import configure_logging
+from app.core.logging import configure_logging, get_logger, log_event
 from app.db.session import create_engine, create_sessionmaker
 
 
@@ -23,6 +23,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging(settings.log_level, settings.app_env)
+        secret = settings.jwt_secret.get_secret_value()
+        if settings.app_env != "test" and (secret in WEAK_JWT_SECRETS or len(secret) < 32):
+            # prod refuses to start (config validator); dev only warns, but anyone who knows the
+            # default could forge a login token, so say it loudly
+            log_event(
+                get_logger("security"),
+                "weak_jwt_secret",
+                level=30,
+                hint="set JWT_SECRET to a random 32+ character string in .env",
+            )
         # Shared clients, created once per process. None of these connect until first use.
         app.state.engine = create_engine(settings)
         app.state.sessionmaker = create_sessionmaker(app.state.engine)
