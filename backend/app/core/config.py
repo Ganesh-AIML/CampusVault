@@ -60,8 +60,9 @@ class Settings(BaseSettings):
     ml_device: Literal["auto", "cuda", "cpu"] = "auto"
     ingest_device: Literal["auto", "cuda", "cpu"] = "cpu"
     # Query embedding (retrieval + router) in the API; None = same as ml_device. The reranker
-    # always uses ml_device.
-    embed_device: Literal["auto", "cuda", "cpu"] | None = None
+    # always uses ml_device. CPU by default: embedding one short query there costs ~0.1 s, and
+    # freeing BGE-M3's VRAM cut first-token p50 from 7.5 s to 1.7 s on the 6 GB GPU (ADR-029).
+    embed_device: Literal["auto", "cuda", "cpu"] | None = "cpu"
 
     # Indexes: Chroma server (docker compose, host port 8001) and per-scope bm25s files
     chroma_url: str = "http://127.0.0.1:8001"
