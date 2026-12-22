@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     llm_num_ctx: int = Field(default=8192, gt=0)
     # Layers of the LLM on the GPU; None lets Ollama decide. On the 6 GB laptop Ollama's own
     # choice plus the API's models overcommits VRAM and Windows pages GPU memory to system RAM
-    # (ADR-027), so a fixed value keeps everything resident.
+    # (ADR-029), so a fixed value keeps everything resident.
     llm_num_gpu: int | None = Field(default=None, ge=0)
 
     # Retrieval models
