@@ -1,0 +1,22 @@
+# GPU override for the api (Linux or WSL2 host with an NVIDIA GPU and the NVIDIA Container
+# Toolkit). Builds the CUDA PyTorch variant and reserves one GPU, so retrieval embeddings and
+# reranking run on the GPU (CPU reranking of 20 passages takes about 18 s).
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile app up -d --build
+# The worker keeps embedding on the CPU (ADR-021) and is not given the GPU.
+# Leave Ollama room: on a 6 GB card the LLM and the API's models already fill it (ADR-020).
+
+services:
+  api:
+    build:
+      args:
+        TORCH_VARIANT: cu130
+    image: college-rag-backend:gpu
+    environment:
+      ML_DEVICE: cuda
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
