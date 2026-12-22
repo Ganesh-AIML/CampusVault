@@ -163,7 +163,7 @@ def chunked_pipeline(tokens: int) -> Pipeline:
         manifest = json.loads((CORPUS_OUT / "manifest.json").read_text(encoding="utf-8"))
         chunks = []
         for e in manifest:
-            mime = PDF if e["format"] == "pdf" else DOCX
+            mime = DOCX if e["format"] == "docx" else PDF  # pdf or scanned_pdf
             sections = build_sections(load(CORPUS_OUT / e["path"], mime, get_settings().ocr_dpi))
             path_of = {s.position: s.path_text for s in sections}
             for c in split_children(sections, count, tokens, overlap):

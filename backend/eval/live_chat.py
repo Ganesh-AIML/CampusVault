@@ -17,6 +17,7 @@ from __future__ import annotations
 import time
 import uuid
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 EVAL_REDIS_DB = 14
@@ -156,7 +157,9 @@ class LiveChat:
         from app.api.chat import graph_config, pending_interrupt
 
         thread_id = thread_id or uuid.uuid4()
-        config = graph_config(thread_id, self.users[user])
+        # graph_config takes a thread row; eval threads have no row and no project
+        thread = SimpleNamespace(id=thread_id, project_id=None)
+        config = graph_config(thread, self.users[user])  # type: ignore[arg-type]
         result = TurnResult(question)
         config["callbacks"] = [llm_stats_handler(result.llm_calls)]
         graph_input = new_turn(question)
